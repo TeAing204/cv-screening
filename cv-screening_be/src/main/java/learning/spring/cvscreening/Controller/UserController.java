@@ -1,0 +1,39 @@
+package learning.spring.cvscreening.Controller;
+
+import learning.spring.cvscreening.Service.UserService;
+import learning.spring.cvscreening.security.request.ChangePasswordRequest;
+import learning.spring.cvscreening.security.request.UpdateProfileRequest;
+import learning.spring.cvscreening.security.response.MessageResponse;
+import learning.spring.cvscreening.security.service.UserDetailsImpl;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/user")
+public class UserController {
+
+    @Autowired
+    private UserService userService;
+
+    @GetMapping("/profile")
+    public ResponseEntity<?> getProfile(Authentication authentication) {
+        UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
+        return ResponseEntity.ok(userService.getProfile(userDetails.getId()));
+    }
+
+    @PutMapping("/profile")
+    public ResponseEntity<?> updateProfile(@RequestBody UpdateProfileRequest req, Authentication authentication) {
+        UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
+        userService.updateProfile(userDetails.getId(), req);
+        return ResponseEntity.ok(new MessageResponse("Cập nhật thông tin thành công!"));
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequest req, Authentication authentication) {
+        UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
+        userService.changePassword(userDetails.getId(), req);
+        return ResponseEntity.ok(new MessageResponse("Đổi mật khẩu thành công!"));
+    }
+}

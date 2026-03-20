@@ -1,0 +1,56 @@
+package learning.spring.cvscreening.Repositories;
+
+import learning.spring.cvscreening.model.Candidate;
+import learning.spring.cvscreening.model.DecisionStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface CandidateRepository extends JpaRepository<Candidate, Long> {
+
+    java.util.List<Candidate> findByCvFileCvFileId(Long cvFileId);
+    java.util.List<Candidate> findByCvFileCvFileIdIn(java.util.List<Long> cvFileIds);
+
+    @Query("""
+                SELECT c FROM Candidate c
+                JOIN ScoreResult sr ON sr.candidate = c
+                WHERE sr.job.jobId = :jobId
+                  AND c.isDeleted = false
+                  AND (:search IS NULL OR LOWER(c.displayName) LIKE LOWER(CONCAT('%', :search, '%'))
+                       OR LOWER(c.email) LIKE LOWER(CONCAT('%', :search, '%')))
+                  AND (:status IS NULL OR c.status = :status)
+                  AND (:skillsLevel IS NULL OR sr.skillsLevel = :skillsLevel)
+                  AND (:expLevel IS NULL OR sr.expLevel = :expLevel)
+                  AND (:eduLevel IS NULL OR sr.eduLevel = :eduLevel)
+                  AND (:minScore IS NULL OR sr.totalScore >= :minScore)
+                  AND (:maxScore IS NULL OR sr.totalScore <= :maxScore)
+            """)
+    Page<Candidate> findByJobWithFilters(
+            @Param("jobId") Long jobId,
+            @Param("search") String search,
+            @Param("status") DecisionStatus status,
+            @Param("skillsLevel") String skillsLevel,
+            @Param("expLevel") String expLevel,
+            @Param("eduLevel") String eduLevel,
+            @Param("minScore") Double minScore,
+            @Param("maxScore") Double maxScore,
+            Pageable pageable);
+
+    @Query("""
+                SELECT COUNT(c) FROM Candidate c
+                JOIN ScoreResult sr ON sr.candidate = c
+                WHERE sr.job.jobId = :jobId
+                  AND c.isDeleted = false
+            """)
+    Long countByJobId(@Param("jobId") Long jobId);
+
+    @Query("""
+                SELECT c FROM Candidate c
+                JOIN ScoreResult sr ON sr.candidate = c
+                WHERE sr.job.jobId = :jobId
+                  AND c.isDeleted = true
+            """)
+    Page<Candidate> findByJobIdAndIsDeletedTrue(@Param("jobId") Long jobId, Pageable pageable);
+}
