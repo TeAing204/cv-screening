@@ -53,4 +53,16 @@ public interface CandidateRepository extends JpaRepository<Candidate, Long> {
                   AND c.isDeleted = true
             """)
     Page<Candidate> findByJobIdAndIsDeletedTrue(@Param("jobId") Long jobId, Pageable pageable);
+
+    long countByIsDeletedFalse();
+    long countByStatusAndIsDeletedFalse(DecisionStatus status);
+
+    @Query("""
+                SELECT CAST(c.createdAt AS date) AS day, COUNT(c) AS cnt
+                FROM Candidate c
+                WHERE c.isDeleted = false AND c.createdAt >= :since
+                GROUP BY CAST(c.createdAt AS date)
+                ORDER BY day
+            """)
+    java.util.List<Object[]> countDailyCreatedSince(@Param("since") java.time.Instant since);
 }

@@ -1,8 +1,19 @@
 import React from 'react'
 
+const STATUS_LABELS = {
+  OPEN: 'Đang mở',
+  ACTIVE: 'Hoạt động',
+  PASSED: 'Đạt',
+  CLOSED: 'Đã đóng',
+  FAILED: 'Loại',
+  REJECTED: 'Từ chối',
+  PENDING: 'Chờ xử lý',
+  TO_REVIEW: 'Chờ xem xét',
+}
+
 export default function StatusBadge({ status }) {
   let colorClass = ''
-  let label = status
+  const label = STATUS_LABELS[status] || status
 
   switch (status) {
     case 'OPEN':

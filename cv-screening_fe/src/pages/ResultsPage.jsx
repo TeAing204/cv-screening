@@ -8,8 +8,6 @@ import {
   MdExpandMore,
   MdExpandLess,
   MdEmail,
-  MdClose,
-  MdSend,
   MdCheckCircle,
   MdCancel,
   MdWarning,
@@ -70,6 +68,19 @@ function SkillTag({ skill, type }) {
   );
 }
 
+const RECOMMENDATION_LABELS = {
+  STRONG_YES: 'Rất phù hợp',
+  YES: 'Phù hợp',
+  MAYBE: 'Cần xem xét',
+  NO: 'Không phù hợp',
+  STRONG_NO: 'Hoàn toàn không phù hợp',
+}
+
+function translateRecommendation(value) {
+  if (!value) return value
+  return RECOMMENDATION_LABELS[value] || value
+}
+
 // ===================== AI Breakdown Panel =====================
 function BreakdownPanel({ bd, candidate }) {
   if (!bd || bd.error) {
@@ -87,26 +98,23 @@ function BreakdownPanel({ bd, candidate }) {
         <div className="flex items-center gap-2 text-sm font-bold text-[#137fec]">
           <MdBolt size={18} /> Phân tích chi tiết bởi {bd.extractedBy || "AI"}
         </div>
-        <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-1">
-           <span className="px-2 font-semibold text-xs text-slate-500">
-             Độ tương đồng JD: <span className="text-slate-700 dark:text-slate-300">{(bd.similarityScore * 100).toFixed(1)}%</span>
-           </span>
-        </div>
+        {bd.similarityScore != null && (
+          <div className="flex bg-slate-100 dark:bg-slate-800 rounded-lg p-1">
+            <span className="px-2 font-semibold text-xs text-slate-500">
+              Độ tương đồng JD: <span className="text-slate-700 dark:text-slate-300">{(bd.similarityScore * 100).toFixed(1)}%</span>
+            </span>
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="gap-6">
         {/* Cột 1: Điểm thành phần */}
         <div className="space-y-4">
-          <div className="flex gap-2">
-            <ScoreBadge score={bd.skillsScore} label="Kỹ năng" />
-            <ScoreBadge score={bd.expScore} label="Kinh nghiệm" />
-            <ScoreBadge score={bd.eduScore} label="Học vấn" />
-          </div>
           <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-100 dark:border-slate-800 text-sm h-full shadow-inner">
             {candidate?.recommendation && (
               <div className="mb-4 p-3 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg">
                 <p className="font-bold text-indigo-700 dark:text-indigo-400 mb-1 flex items-center gap-1"><MdBolt size={16}/> Khuyến nghị từ AI:</p>
-                <p className="text-indigo-900 dark:text-indigo-200">{candidate.recommendation}</p>
+                <p className="text-indigo-900 dark:text-indigo-200">{translateRecommendation(candidate.recommendation)}</p>
               </div>
             )}
             <p className="font-bold text-slate-700 dark:text-slate-300 mb-2">Tóm tắt:</p>
@@ -185,7 +193,6 @@ export default function ResultsPage() {
   const [totalPages, setTotalPages] = useState(0);
   const [totalElements, setTotalElements] = useState(0);
   const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
-  const [showEmailModal, setShowEmailModal] = useState(false);
   const [expandedId, setExpandedId] = useState(null);
 
   // Custom Dialog
@@ -367,7 +374,7 @@ export default function ResultsPage() {
             <MdCloudUpload size={20} /> Tải CV lên
           </Link>
           <button
-            onClick={() => setShowEmailModal(true)}
+            onClick={() => navigate(`/jobs/${id}/send-email`, { state: { selectedIds } })}
             className="flex items-center gap-2 px-4 py-2 bg-emerald-500 text-white rounded-lg text-sm font-bold shadow-md shadow-emerald-500/20 hover:bg-emerald-600 transition-all"
           >
             <MdEmail size={20} /> Gửi email
@@ -619,62 +626,7 @@ export default function ResultsPage() {
 
 
 
-      {/* Email Modal */}
-      {showEmailModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-xl overflow-hidden border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in duration-200">
-            <div className="flex justify-between items-center p-6 border-b border-slate-100 dark:border-slate-800">
-              <h2 className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-white">
-                <MdEmail className="text-emerald-500" /> Gửi email
-              </h2>
-              <button
-                onClick={() => setShowEmailModal(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
-              >
-                <MdClose size={24} />
-              </button>
-            </div>
-            <div className="p-6 space-y-4">
-              <div className="bg-blue-50 dark:bg-blue-900/20 text-[#137fec] p-4 rounded-xl text-sm font-medium">
-                Hệ thống sẽ tự động gửi email mời phỏng vấn đến tất cả ứng viên
-                được đánh dấu <strong>ĐẠT</strong> cho vị trí này.
-              </div>
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                  Chọn mẫu email
-                </label>
-                <select className="w-full p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-[#137fec]">
-                  <option>Mẫu thư mời phỏng vấn kỹ thuật</option>
-                  <option>Mẫu phỏng vấn đánh giá mức độ phù hợp văn hóa</option>
-                  <option>Mẫu thư mời phỏng vấn vòng cuối (tại văn phòng)</option>
-                </select>
-              </div>
-            </div>
-            <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-3">
-              <button
-                onClick={() => setShowEmailModal(false)}
-                className="px-5 py-2 text-slate-600 dark:text-slate-400 font-bold hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors"
-              >
-                Hủy
-              </button>
-              <button
-                onClick={() => {
-                  setShowEmailModal(false);
-                  const passedCount = candidates.filter((c) => c.status === "PASSED").length;
-                  if (passedCount === 0) {
-                    toast("No passed candidates found to send emails.", { icon: "ℹ️" });
-                  } else {
-                    toast.success(`Successfully queued emails for ${passedCount} passed candidates!`);
-                  }
-                }}
-                className="px-5 py-2 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl transition-colors flex items-center gap-2"
-              >
-                <MdSend size={18} /> Gửi tin nhắn
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+
 
       {/* Confirm Delete Dialog */}
       <ConfirmDialog

@@ -43,6 +43,23 @@ public class EmailService {
         sendHtmlEmail(to, subject, html);
     }
 
+    /**
+     * Gửi email cho ứng viên với subject và body HTML đã render
+     */
+    public void sendCandidateEmail(String to, String subject, String htmlBody) {
+        sendHtmlEmail(to, subject, htmlBody);
+    }
+
+    /**
+     * Thay placeholder trong template body bằng giá trị thực
+     */
+    public String renderTemplate(String body, String candidateName, String jobTitle) {
+        return body
+                .replace("{candidateName}", candidateName != null ? candidateName : "Ứng viên")
+                .replace("{jobTitle}", jobTitle != null ? jobTitle : "Vị trí tuyển dụng")
+                .replace("{companyName}", appName != null ? appName : "ATS AI");
+    }
+
     private void sendHtmlEmail(String to, String subject, String html) {
         try {
             MimeMessage message = mailSender.createMimeMessage();

@@ -121,6 +121,10 @@ public class CandidateServiceImpl implements CandidateService {
             dto.setScoringMethod(sr.getScoringMethod());
             dto.setBreakdownJson(sr.getBreakdownJson());
             dto.setRecommendation(sr.getRecommendation());
+            if (sr.getJob() != null) {
+                dto.setJobId(sr.getJob().getJobId());
+                dto.setJobTitle(sr.getJob().getTitle());
+            }
         }
 
         List<Decision> decisions = decisionRepository.findByCandidateCandidateId(candidateId);

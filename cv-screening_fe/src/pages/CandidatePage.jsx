@@ -44,7 +44,7 @@ export default function CandidatePage() {
       toast.success(`Candidate marked as ${status}`)
       // Navigate back to results page instead of staying
       setTimeout(() => {
-        navigate(`/jobs/${candidate.job.id}/results`);
+        navigate(`/jobs/${candidate.jobId}/results`);
       }, 800);
     } catch (err) {
       toast.error('Failed to update status')
@@ -70,7 +70,7 @@ export default function CandidatePage() {
             <nav className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 mb-1 flex-wrap">
               <Link to="/" className="hover:text-[#137fec] transition-colors">Vị trí công việc</Link>
               <MdChevronRight size={16} />
-              <Link to={`/jobs/${candidate.job?.id}/results`} className="hover:text-[#137fec] transition-colors">{candidate.job?.title || 'Công việc'}</Link>
+              <Link to={`/jobs/${candidate.jobId}/results`} className="hover:text-[#137fec] transition-colors">{candidate.jobTitle || 'Công việc'}</Link>
               <MdChevronRight size={16} />
               <span className="text-[#137fec] font-semibold">Chi tiết Ứng viên</span>
             </nav>
@@ -174,7 +174,13 @@ export default function CandidatePage() {
                       {candidate.recommendation && (
                         <div className="mb-3 p-3 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-800 rounded-lg">
                           <p className="font-bold text-indigo-700 dark:text-indigo-400 mb-1">Khuyến nghị:</p>
-                          <p className="text-indigo-900 dark:text-indigo-200 leading-relaxed">{candidate.recommendation}</p>
+                          <p className="text-indigo-900 dark:text-indigo-200 leading-relaxed">{({
+                            STRONG_YES: 'Rất phù hợp',
+                            YES: 'Phù hợp',
+                            MAYBE: 'Cần xem xét',
+                            NO: 'Không phù hợp',
+                            STRONG_NO: 'Hoàn toàn không phù hợp',
+                          })[candidate.recommendation] || candidate.recommendation}</p>
                         </div>
                       )}
 

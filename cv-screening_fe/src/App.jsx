@@ -20,6 +20,8 @@ import TrashPage from './pages/TrashPage'
 import CandidateTrashPage from './pages/CandidateTrashPage'
 import ProfilePage from './pages/ProfilePage'
 import AdminUsersPage from './pages/AdminUsersPage'
+import DashboardPage from './pages/DashboardPage'
+import SendEmailPage from './pages/SendEmailPage'
 
 // Protected Route: chỉ cho phép truy cập khi đã đăng nhập
 function ProtectedRoute() {
@@ -88,11 +90,13 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<Layout />}>
             <Route index element={<HomePage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/jobs/create" element={<CreateJobPage />} />
             <Route path="/jobs/:id" element={<JobDetailPage />} />
             <Route path="/jobs/:id/upload" element={<UploadPage />} />
             <Route path="/jobs/:id/results" element={<ResultsPage />} />
             <Route path="/jobs/:id/trash" element={<CandidateTrashPage />} />
+            <Route path="/jobs/:id/send-email" element={<SendEmailPage />} />
             <Route path="/candidates/:id" element={<CandidatePage />} />
             <Route path="/trash" element={<TrashPage />} />
             <Route path="/profile" element={<ProfilePage />} />

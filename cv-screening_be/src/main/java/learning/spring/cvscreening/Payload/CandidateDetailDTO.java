@@ -15,6 +15,10 @@ public class CandidateDetailDTO {
     private String cvFileName;
     private String breakdownJson;
 
+    // Job info for navigation
+    private Long jobId;
+    private String jobTitle;
+
     // Score info
     private Double skillsScore;
     private Double expScore;

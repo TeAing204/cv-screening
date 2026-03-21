@@ -8,7 +8,7 @@ import ConfirmDialog from '../ui/ConfirmDialog'
 
 const navItems = [
   { to: '/', icon: <MdDashboard size={20} />, label: 'Bảng điều khiển', exact: true },
-  { to: '/analytics', icon: <MdBarChart size={20} />, label: 'Thống kê' },
+  { to: '/dashboard', icon: <MdBarChart size={20} />, label: 'Thống kê' },
 ]
 
 const managementItems = [
