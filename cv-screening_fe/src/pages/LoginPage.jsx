@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { MdEmail, MdLock, MdRocketLaunch } from 'react-icons/md'
 import { loginThunk } from '../app/slices/authSlice'
+import { Link } from 'react-router-dom'
 
 export default function LoginPage() {
   const { register, handleSubmit, formState: { errors } } = useForm()
@@ -96,7 +97,7 @@ export default function LoginPage() {
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Password</label>
-                <a href="#" className="text-xs font-bold text-[#137fec] hover:underline">Forgot?</a>
+                <Link to="/forgot-password" className="text-xs font-bold text-[#137fec] hover:underline">Forgot?</Link>
               </div>
               <div className="relative">
                 <MdLock size={20} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />

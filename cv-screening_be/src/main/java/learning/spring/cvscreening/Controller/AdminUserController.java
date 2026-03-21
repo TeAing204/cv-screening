@@ -44,4 +44,16 @@ public class AdminUserController {
         userService.deleteUser(id);
         return ResponseEntity.ok(new MessageResponse("Xóa user thành công!"));
     }
+
+    @PostMapping("/{id}/resend-verification")
+    public ResponseEntity<?> resendVerification(@PathVariable Long id) {
+        userService.resendVerification(id);
+        return ResponseEntity.ok(new MessageResponse("Email xác nhận đã được gửi lại!"));
+    }
+
+    @PutMapping("/{id}/toggle-status")
+    public ResponseEntity<?> toggleUserStatus(@PathVariable Long id) {
+        userService.toggleUserStatus(id);
+        return ResponseEntity.ok(new MessageResponse("Cập nhật trạng thái tài khoản thành công!"));
+    }
 }

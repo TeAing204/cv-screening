@@ -21,6 +21,12 @@ const userApi = {
 
   // Admin: Xóa user
   deleteUser: (userId) => axiosClient.delete(`/admin/users/${userId}`),
+
+  // Admin: Gửi lại email xác nhận
+  resendVerification: (userId) => axiosClient.post(`/admin/users/${userId}/resend-verification`),
+
+  // Admin: Khóa / Mở khóa tài khoản
+  toggleUserStatus: (userId) => axiosClient.put(`/admin/users/${userId}/toggle-status`),
 }
 
 export default userApi

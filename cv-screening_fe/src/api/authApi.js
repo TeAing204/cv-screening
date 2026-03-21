@@ -12,6 +12,17 @@ const authApi = {
 
   getMe: () =>
     axiosClient.get('/auth/user'),
+
+  // Password Reset
+  forgotPassword: (email) =>
+    axiosClient.post('/auth/forgot-password', { email }),
+
+  resetPassword: (data) =>
+    axiosClient.post('/auth/reset-password', data),
+
+  // Email Verification
+  verifyEmail: (token) =>
+    axiosClient.get(`/auth/verify?token=${token}`),
 }
 
 export default authApi

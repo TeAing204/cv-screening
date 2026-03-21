@@ -39,6 +39,12 @@ public class User {
     @Size(max = 120)
     private String password;
 
+    @Column(name = "enabled")
+    private boolean enabled = true;
+
+    @Column(name = "verification_token")
+    private String verificationToken;
+
     public User(String username, String email, String password) {
         this.username = username;
         this.email = email;

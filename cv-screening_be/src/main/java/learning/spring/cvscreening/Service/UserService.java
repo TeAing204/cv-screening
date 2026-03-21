@@ -21,7 +21,16 @@ public interface UserService {
     void createUser(CreateUserRequest req);
     void changeUserRole(Long userId, String roleName);
     void deleteUser(Long userId);
+    void resendVerification(Long userId);
+    void toggleUserStatus(Long userId);
 
     // Auth 
     void registerUser(SignupRequest signupRequest);
+
+    // Password Reset
+    void forgotPassword(String email);
+    void resetPassword(String token, String newPassword, String confirmPassword);
+
+    // Email Verification
+    void verifyEmail(String token);
 }

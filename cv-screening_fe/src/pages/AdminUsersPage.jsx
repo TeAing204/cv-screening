@@ -10,7 +10,9 @@ import {
   MdBadge,
   MdPerson,
   MdLock,
+  MdLockOpen,
   MdEmail,
+  MdSend,
 } from "react-icons/md";
 import userApi from "../api/userApi";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
@@ -195,6 +197,13 @@ function CreateUserModal({ isOpen, onClose, onSuccess }) {
           </div>
         </div>
 
+        {/* Note */}
+        <div className="px-6 pb-2">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
+            <p className="text-xs text-amber-700 font-medium">📧 Email xác nhận sẽ được gửi đến tài khoản mới. Tài khoản chỉ active sau khi xác nhận email.</p>
+          </div>
+        </div>
+
         {/* Footer */}
         <div className="flex items-center justify-end gap-3 px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800">
           <button
@@ -232,6 +241,8 @@ export default function AdminUsersPage() {
   const [deleting, setDeleting] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [changingRole, setChangingRole] = useState(null);
+  const [resendingVerification, setResendingVerification] = useState(null);
+  const [togglingStatus, setTogglingStatus] = useState(null);
 
   useEffect(() => { fetchUsers(); }, []);
 
@@ -288,6 +299,32 @@ export default function AdminUsersPage() {
     } finally {
       setDeleting(false);
       setConfirmDelete(null);
+    }
+  };
+
+  const handleResendVerification = async (userId) => {
+    setResendingVerification(userId);
+    try {
+      await userApi.resendVerification(userId);
+      toast.success("Email xác nhận đã được gửi lại!");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Gửi email thất bại!");
+    } finally {
+      setResendingVerification(null);
+    }
+  };
+
+  const handleToggleStatus = async (user) => {
+    setTogglingStatus(user.id);
+    try {
+      await userApi.toggleUserStatus(user.id);
+      toast.success(`Đã ${user.enabled !== false ? "khóa" : "mở khóa"} tài khoản gốc thành công!`);
+      // Update local state without fetching all users again, or fetchUsers()
+      fetchUsers();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Cập nhật trạng thái thất bại!");
+    } finally {
+      setTogglingStatus(null);
     }
   };
 
@@ -367,6 +404,7 @@ export default function AdminUsersPage() {
                   <th className="px-5 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">#</th>
                   <th className="px-5 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Người dùng</th>
                   <th className="px-5 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Email</th>
+                  <th className="px-5 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Trạng thái</th>
                   <th className="px-5 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Vai trò</th>
                   <th className="px-5 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">Hành động</th>
                 </tr>
@@ -374,7 +412,7 @@ export default function AdminUsersPage() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredUsers.length === 0 ? (
                   <tr>
-                    <td colSpan="5" className="px-5 py-14 text-center text-slate-400">
+                    <td colSpan="6" className="px-5 py-14 text-center text-slate-400">
                       {search ? (
                         <div>
                           <MdSearch size={36} className="mx-auto mb-2 text-slate-300" />
@@ -421,6 +459,19 @@ export default function AdminUsersPage() {
                         </td>
                         <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-400">{u.email}</td>
                         <td className="px-5 py-4">
+                          {u.enabled !== false ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-600 border border-emerald-200 dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-700">
+                              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
+                              Active
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-600 border border-amber-200 dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-700">
+                              <span className="w-1.5 h-1.5 bg-amber-500 rounded-full" />
+                              Chưa kích hoạt
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-5 py-4">
                           <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border whitespace-nowrap ${ROLE_COLORS[role] || "bg-slate-50 text-slate-600 border-slate-200"}`}>
                             {role === "ROLE_ADMIN" ? <MdShield size={11} /> : <MdBadge size={11} />}
                             {ROLE_LABELS[role] || role}
@@ -454,6 +505,40 @@ export default function AdminUsersPage() {
                                   </svg>
                                 )}
                               </div>
+
+                              {/* Gửi lại email xác nhận */}
+                              {u.enabled === false && (
+                                <button
+                                  onClick={() => handleResendVerification(u.id)}
+                                  disabled={resendingVerification === u.id}
+                                  className="flex items-center gap-1 px-3 py-1.5 text-xs font-bold text-amber-600 border border-amber-200 bg-amber-50 dark:bg-amber-900/20 dark:border-amber-800 dark:text-amber-400 rounded-lg hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-all disabled:opacity-60"
+                                >
+                                  {resendingVerification === u.id ? (
+                                    <div className="w-3 h-3 border-2 border-amber-500 border-t-transparent rounded-full animate-spin" />
+                                  ) : (
+                                    <MdSend size={14} />
+                                  )}
+                                  Gửi lại email
+                                </button>
+                              )}
+
+                              {/* Khóa / Mở khóa */}
+                              <button
+                                onClick={() => handleToggleStatus(u)}
+                                disabled={togglingStatus === u.id}
+                                className={`flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-lg transition-all disabled:opacity-60 ${
+                                  u.enabled !== false
+                                    ? "text-slate-600 border border-slate-200 bg-slate-50 hover:bg-slate-100 dark:bg-slate-900/20 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-900/40"
+                                    : "text-emerald-600 border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/20 dark:border-emerald-800 dark:text-emerald-400 dark:hover:bg-emerald-900/40"
+                                }`}
+                              >
+                                {togglingStatus === u.id ? (
+                                  <div className={`w-3 h-3 border-2 border-t-transparent rounded-full animate-spin ${u.enabled !== false ? "border-slate-500" : "border-emerald-500"}`} />
+                                ) : (
+                                  u.enabled !== false ? <MdLock size={14} /> : <MdLockOpen size={14} />
+                                )}
+                                {u.enabled !== false ? "Khóa" : "Mở khóa"}
+                              </button>
 
                               {/* Xóa */}
                               <button
