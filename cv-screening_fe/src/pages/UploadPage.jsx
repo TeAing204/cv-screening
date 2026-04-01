@@ -1,8 +1,10 @@
 import React, { useState, useCallback } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { MdArrowBack, MdCloudUpload, MdCheckCircle, MdError, MdDescription } from 'react-icons/md'
+import { SiGoogledrive } from 'react-icons/si' // Icon Google Drive
 import toast from 'react-hot-toast'
 import batchApi from '../api/batchApi'
+import { useGoogleDrivePicker } from '../hooks/useGoogleDrivePicker' // Import hook Google Drive
 
 export default function UploadPage() {
   const { id } = useParams()
@@ -11,6 +13,12 @@ export default function UploadPage() {
   const [isDragging, setIsDragging] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [uploadStatus, setUploadStatus] = useState(null)
+
+  // Gọi hook quản lý Google Drive
+  // Truyền hàm handleFiles vào để khi chọn xong file, nó tự nhảy vào Queue hiện tại
+  const { openDrivePicker, isDriveLoading, isApiReady } = useGoogleDrivePicker(
+    (downloadedFiles) => handleFiles(downloadedFiles)
+  )
 
   const handleDrag = useCallback((e) => {
     e.preventDefault()
@@ -164,7 +172,27 @@ export default function UploadPage() {
                   {files.length}
                 </span>
               </h3>
-              {files.length > 0 && <button onClick={() => setFiles([])} disabled={uploading} className="text-xs font-bold text-red-500 hover:text-red-600">Clear All</button>}
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={openDrivePicker}
+                  disabled={isDriveLoading || !isApiReady}
+                  title="Lấy CV từ Google Drive"
+                  className="flex items-center gap-2 px-3 py-1.5 bg-blue-50 text-blue-600 font-bold text-xs rounded-lg hover:bg-blue-100 transition-colors disabled:opacity-50 disabled:cursor-not-allowed border border-blue-200"
+                >
+                  {isDriveLoading ? (
+                    <span className="animate-spin text-sm">&#8635;</span>
+                  ) : (
+                    <SiGoogledrive size={14} className="text-blue-500" />
+                  )}
+                  Lấy từ Drive
+                </button>
+                {files.length > 0 && (
+                  <button onClick={() => setFiles([])} disabled={uploading} className="text-xs font-bold text-red-500 hover:text-red-600">
+                    Clear All
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto space-y-3 pr-2 custom-scrollbar">

@@ -14,6 +14,7 @@ import learning.spring.cvscreening.security.request.SignupRequest;
 import learning.spring.cvscreening.security.response.MessageResponse;
 import learning.spring.cvscreening.security.response.UserInfoResponse;
 import learning.spring.cvscreening.security.service.UserDetailsImpl;
+import learning.spring.cvscreening.Service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -51,7 +52,7 @@ public class AuthController {
     private PasswordEncoder encoder;
 
     @Autowired
-    private learning.spring.cvscreening.Service.UserService userService;
+    private UserService userService;
 
     @PostMapping("/signin")
     public ResponseEntity<?> authenticateUser(@RequestBody LoginRequest loginRequest) {
@@ -126,13 +127,8 @@ public class AuthController {
 
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(@RequestBody ForgotPasswordRequest request) {
-        try {
-            userService.forgotPassword(request.getEmail());
-            return ResponseEntity.ok(new MessageResponse("Email đặt lại mật khẩu đã được gửi! Vui lòng kiểm tra hộp thư."));
-        } catch (Exception e) {
-            // Trả về message chung để tránh lộ thông tin user nào tồn tại
-            return ResponseEntity.ok(new MessageResponse("Nếu email tồn tại trong hệ thống, bạn sẽ nhận được email đặt lại mật khẩu."));
-        }
+        userService.forgotPassword(request.getEmail());
+        return ResponseEntity.ok(new MessageResponse("Email đặt lại mật khẩu đã được gửi! Vui lòng kiểm tra hộp thư (bao gồm cả mục Spam)."));
     }
 
     @PostMapping("/reset-password")

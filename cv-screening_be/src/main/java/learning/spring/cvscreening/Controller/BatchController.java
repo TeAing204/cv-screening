@@ -35,7 +35,7 @@ public class BatchController {
     @PostMapping("/admin/jobs/{jobId}/batches")
     @PreAuthorize("hasRole('ADMIN') or hasRole('HR')")
     public ResponseEntity<BatchDTO> createBatch(@PathVariable Long jobId) {
-        Batch batch = batchService.createBatch(jobId, jobRepository);
+        Batch batch = batchService.createBatch(jobId);
         return new ResponseEntity<>(modelMapper.map(batch, BatchDTO.class), HttpStatus.CREATED);
     }
 

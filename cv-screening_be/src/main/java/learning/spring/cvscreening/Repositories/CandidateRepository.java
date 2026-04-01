@@ -8,10 +8,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+import java.time.Instant;
+
 public interface CandidateRepository extends JpaRepository<Candidate, Long> {
 
-    java.util.List<Candidate> findByCvFileCvFileId(Long cvFileId);
-    java.util.List<Candidate> findByCvFileCvFileIdIn(java.util.List<Long> cvFileIds);
+    List<Candidate> findByCvFileCvFileId(Long cvFileId);
+    List<Candidate> findByCvFileCvFileIdIn(List<Long> cvFileIds);
 
     @Query("""
                 SELECT c FROM Candidate c
@@ -64,5 +67,5 @@ public interface CandidateRepository extends JpaRepository<Candidate, Long> {
                 GROUP BY CAST(c.createdAt AS date)
                 ORDER BY day
             """)
-    java.util.List<Object[]> countDailyCreatedSince(@Param("since") java.time.Instant since);
+    List<Object[]> countDailyCreatedSince(@Param("since") Instant since);
 }

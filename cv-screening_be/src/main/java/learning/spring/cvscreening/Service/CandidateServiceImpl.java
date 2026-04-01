@@ -180,7 +180,7 @@ public class CandidateServiceImpl implements CandidateService {
         Pageable pageable = PageRequest.of(pageNumber, pageSize, Sort.by("deletedAt").descending());
         Page<Candidate> candidatePage = candidateRepository.findByJobIdAndIsDeletedTrue(jobId, pageable);
 
-        java.util.List<CandidateDTO> content = candidatePage.getContent().stream()
+        List<CandidateDTO> content = candidatePage.getContent().stream()
                 .map(c -> {
                     CandidateDTO dto = modelMapper.map(c, CandidateDTO.class);
                     if (c.getDeletedAt() != null) {
@@ -202,8 +202,8 @@ public class CandidateServiceImpl implements CandidateService {
     }
 
     @Override
-    public void softDeleteCandidates(java.util.List<Long> candidateIds) {
-        java.util.List<Candidate> candidates = candidateRepository.findAllById(candidateIds);
+    public void softDeleteCandidates(List<Long> candidateIds) {
+        List<Candidate> candidates = candidateRepository.findAllById(candidateIds);
         for (Candidate c : candidates) {
             if (!c.isDeleted()) {
                 c.setDeleted(true);
@@ -221,8 +221,8 @@ public class CandidateServiceImpl implements CandidateService {
     }
 
     @Override
-    public void restoreCandidates(java.util.List<Long> candidateIds) {
-        java.util.List<Candidate> candidates = candidateRepository.findAllById(candidateIds);
+    public void restoreCandidates(List<Long> candidateIds) {
+        List<Candidate> candidates = candidateRepository.findAllById(candidateIds);
         for (Candidate c : candidates) {
             if (c.isDeleted()) {
                 c.setDeleted(false);
@@ -239,7 +239,7 @@ public class CandidateServiceImpl implements CandidateService {
 
     @Override
     @Transactional
-    public void hardDeleteCandidates(java.util.List<Long> candidateIds) {
+    public void hardDeleteCandidates(List<Long> candidateIds) {
         if (candidateIds == null || candidateIds.isEmpty()) return;
 
         // 1. Xóa Decision (FK decisions.candidate_id)

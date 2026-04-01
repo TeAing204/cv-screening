@@ -1,0 +1,18 @@
+﻿diff --git a/E:/DA/cv-screening/cv-screening_be/pom.xml b/pom.xml
+index eb54d4c..017f90d 100644
+--- a/E:/DA/cv-screening/cv-screening_be/pom.xml
++++ b/pom.xml
+@@ -130,6 +130,13 @@
+ 			<artifactId>spring-boot-starter-mail</artifactId>
+ 		</dependency>
+ 
++		<!-- Dotenv for Environment Variables -->
++		<dependency>
++			<groupId>me.paulschwarz</groupId>
++			<artifactId>spring-dotenv</artifactId>
++			<version>4.0.0</version>
++		</dependency>
++
+ 		<!-- Test -->
+ 		<dependency>
+ 			<groupId>org.springframework.boot</groupId>

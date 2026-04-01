@@ -189,7 +189,6 @@ public class LlmEvaluationService {
 
             // === GENERATION CONFIG ===
             // gemini-2.5-flash là "thinking model" — có quá trình suy luận nội bộ
-            // gây ra chênh lệch điểm CỰC LỚN (44% vs 76%) dù temperature = 0.
             // Để khắc phục, cần cấu hình đầy đủ:
             ObjectNode config = root.putObject("generationConfig");
             config.put("temperature", 0.0);    // Không random ở output

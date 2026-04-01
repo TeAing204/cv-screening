@@ -359,7 +359,7 @@ export default function ResultsPage() {
               selectedIds.length === 0 ? "opacity-50 cursor-not-allowed" : "hover:bg-rose-100"
             }`}
           >
-            <MdDeleteSweep size={18} /> Thùng rác ({selectedIds.length})
+            <MdDeleteSweep size={18} /> Xóa ({selectedIds.length})
           </button>
           <Link
             to={`/jobs/${id}/trash`}

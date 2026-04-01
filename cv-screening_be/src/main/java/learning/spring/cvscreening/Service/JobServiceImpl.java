@@ -173,7 +173,7 @@ public class JobServiceImpl implements JobService {
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "jobId", jobId));
         
         Job newJob = new Job();
-        newJob.setTitle(existingJob.getTitle() + " (Cloned)");
+        newJob.setTitle(existingJob.getTitle());
         newJob.setDepartment(existingJob.getDepartment());
         newJob.setJobDescription(existingJob.getJobDescription());
         newJob.setTopN(existingJob.getTopN());

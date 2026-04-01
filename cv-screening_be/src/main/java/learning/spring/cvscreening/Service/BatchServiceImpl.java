@@ -2,10 +2,7 @@ package learning.spring.cvscreening.Service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import learning.spring.cvscreening.Repositories.BatchRepository;
-import learning.spring.cvscreening.Repositories.CandidateRepository;
-import learning.spring.cvscreening.Repositories.CvFileRepository;
-import learning.spring.cvscreening.Repositories.ScoreResultRepository;
+import learning.spring.cvscreening.Repositories.*;
 import learning.spring.cvscreening.exception.ResourceNotFoundException;
 import learning.spring.cvscreening.model.*;
 import org.slf4j.Logger;
@@ -43,6 +40,9 @@ public class BatchServiceImpl implements BatchService {
     private ScoreResultRepository scoreResultRepository;
 
     @Autowired
+    private JobRepository jobRepository;
+
+    @Autowired
     private CvParserService cvParserService;
 
     @Autowired
@@ -59,7 +59,7 @@ public class BatchServiceImpl implements BatchService {
     // ========== BATCH CRUD ==========
 
     @Override
-    public Batch createBatch(Long jobId, learning.spring.cvscreening.Repositories.JobRepository jobRepository) {
+    public Batch createBatch(Long jobId) {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
 
@@ -129,27 +129,27 @@ public class BatchServiceImpl implements BatchService {
 
             for (CvFile cvFile : cvFiles) {
                 try {
-                    log.info("  → Parsing file: {}, storagePath: {}, mimeType: {}",
+                    log.info("Parsing file: {}, storagePath: {}, mimeType: {}",
                             cvFile.getOriginalFilename(), cvFile.getStoragePath(), cvFile.getMimeType());
 
                     // Kiểm tra file có tồn tại không
                     java.io.File physicalFile = new java.io.File(cvFile.getStoragePath());
                     if (!physicalFile.exists()) {
-                        log.error("  ✗ File NOT FOUND on disk: {}", cvFile.getStoragePath());
+                        log.error("File NOT FOUND on disk: {}", cvFile.getStoragePath());
                         throw new Exception("File not found at: " + cvFile.getStoragePath());
                     }
 
                     String parsedText = cvParserService.parseText(cvFile.getStoragePath(), cvFile.getMimeType());
                     if (parsedText == null || parsedText.isBlank()) {
-                        log.warn("  ⚠ File parsed but content empty: {}", cvFile.getOriginalFilename());
+                        log.warn("File parsed but content empty: {}", cvFile.getOriginalFilename());
                     }
                     cvFile.setParsedText(parsedText);
                     cvFile.setStatus(ProcessingStatus.DONE);
                     cvFileRepository.save(cvFile);
-                    log.info("  ✓ Parsed OK: {} ({} chars)", cvFile.getOriginalFilename(),
+                    log.info(" Parsed OK: {} ({} chars)", cvFile.getOriginalFilename(),
                             parsedText != null ? parsedText.length() : 0);
                 } catch (Exception e) {
-                    log.error("  ✗ Failed to parse: {} - {}", cvFile.getOriginalFilename(), e.getMessage());
+                    log.error(" Failed to parse: {} - {}", cvFile.getOriginalFilename(), e.getMessage());
                     cvFile.setStatus(ProcessingStatus.FAILED);
                     cvFile.setErrorMessage("Parse error: " + e.getMessage());
                     cvFileRepository.save(cvFile);
@@ -169,10 +169,10 @@ public class BatchServiceImpl implements BatchService {
             }
 
             // ──────────── PHASE 2: EMBEDDING SIMILARITY (BATCH) ────────────
-            // Thay vì gọi embed() từng CV một (N request riêng lẻ), ta dùng batchEmbed()
-            // để gửi TẤT CẢ text CV lên API trong 1 request duy nhất → nhanh hơn 20-40 lần.
+            // Thay vì gọi embed() từng CV một (N request riêng lẻ), dùng batchEmbed()
+            // để gửi TẤT CẢ text CV lên API trong 1 request duy nhất
             log.info("Phase 2/4: Batch Embedding... ({} files)", parsedFiles.size());
-            batch.setProgressMessage("Đang tính toán embedding similarity (batch)...");
+            batch.setProgressMessage("Đang tính toán embedding similarity...");
             batchRepository.save(batch);
 
             // Tạo JD text & embedding (chỉ 1 text → dùng embed() đơn lẻ)
@@ -180,9 +180,9 @@ public class BatchServiceImpl implements BatchService {
             double[] jdVector = null;
             try {
                 jdVector = embeddingService.embed(jdText);
-                log.info("  ✓ JD Embedding generated");
+                log.info("JD Embedding generated");
             } catch (Exception e) {
-                log.warn("  ⚠ JD Embedding failed: {}", e.getMessage());
+                log.warn("JD Embedding failed: {}", e.getMessage());
             }
 
             // Batch embed tất cả CV cùng lúc
@@ -204,16 +204,16 @@ public class BatchServiceImpl implements BatchService {
                         if (i < cvVectors.size() && cvVectors.get(i).length > 0) {
                             double similarity = embeddingService.cosineSimilarity(jdVector, cvVectors.get(i));
                             similarityMap.put(cvFile.getCvFileId(), similarity);
-                            log.info("  ✓ Similarity {}/{}: {} → {}", i + 1, parsedFiles.size(),
+                            log.info(" Similarity {}/{}: {} → {}", i + 1, parsedFiles.size(),
                                     cvFile.getOriginalFilename(), String.format("%.3f", similarity));
                         } else {
                             similarityMap.put(cvFile.getCvFileId(), 0.0);
                         }
                     }
-                    log.info("  ✓ Batch embedding hoàn tất: {} vectors", cvVectors.size());
+                    log.info("Batch embedding hoàn tất: {} vectors", cvVectors.size());
 
                 } catch (Exception e) {
-                    log.warn("  ⚠ Batch embedding failed, tất cả CV nhận similarity = 0: {}", e.getMessage());
+                    log.warn(" Batch embedding failed, tất cả CV nhận similarity = 0: {}", e.getMessage());
                     for (CvFile cvFile : parsedFiles) {
                         similarityMap.put(cvFile.getCvFileId(), 0.0);
                     }
@@ -232,14 +232,6 @@ public class BatchServiceImpl implements BatchService {
 
             // ──────────── NGƯỠNG LỌC SIMILARITY (CUTOFF) ────────────
             // Mục đích: Chỉ đưa những CV có độ tương đồng đủ cao vào Phase 3 (LLM).
-            // CV có similarity quá thấp (dưới ngưỡng) sẽ KHÔNG gọi LLM → tiết kiệm tiền + thời gian.
-            //
-            // CÁCH HOẠT ĐỘNG:
-            // - SIMILARITY_CUTOFF = 0.3 → CV có similarity < 30% sẽ bị bỏ qua khỏi LLM.
-            //   (Ví dụ: nộp CV kế toán cho job IT → similarity thường < 0.2 → tự động loại)
-            // - MAX_LLM_CANDIDATES = 50 → Tối đa 50 CV được đưa vào LLM đánh giá chi tiết.
-            //   (Phòng trường hợp có 500 CV đều vượt ngưỡng → giới hạn chi phí API)
-            //
             // NẾU MUỐN TẮT NGƯỠNG LỌC (cho tất cả CV đi vào LLM):
             //   Đặt SIMILARITY_CUTOFF = 0.0 và MAX_LLM_CANDIDATES = Integer.MAX_VALUE
             //   Hoặc comment (//) toàn bộ block "Ngưỡng Lọc" bên dưới và đổi qualifiedFiles → parsedFiles
@@ -285,7 +277,7 @@ public class BatchServiceImpl implements BatchService {
 
             for (CvFile cvFile : qualifiedFiles) {
                 int current = processedCount.incrementAndGet();
-                batch.setProgressMessage(String.format("Đang AI đánh giá CV %d/%d...", current, qualifiedFiles.size()));
+                batch.setProgressMessage(String.format("AI đang đánh giá CV %d/%d...", current, qualifiedFiles.size()));
                 batchRepository.save(batch);
 
                 try {
@@ -302,7 +294,7 @@ public class BatchServiceImpl implements BatchService {
                     double similarity = similarityMap.getOrDefault(cvFile.getCvFileId(), 0.0);
                     computeHybridScoreAndSave(candidate, evaluation, weights, similarity);
 
-                    log.info("  ✓ LLM {}/{}: {} → Score: {}", current, qualifiedFiles.size(),
+                    log.info("  LLM {}/{}: {} → Score: {}", current, qualifiedFiles.size(),
                             cvFile.getOriginalFilename(), evaluation.path("skillsScore").asInt());
 
                 } catch (Exception e) {

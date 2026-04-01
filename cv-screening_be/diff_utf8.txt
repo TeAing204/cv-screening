@@ -1,0 +1,423 @@
+﻿diff --git a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Controller/AuthController.java b/src/main/java/learning/spring/cvscreening/Controller/AuthController.java
+index 22b1efa..0c2265a 100644
+--- a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Controller/AuthController.java
++++ b/src/main/java/learning/spring/cvscreening/Controller/AuthController.java
+@@ -14,6 +14,7 @@ import learning.spring.cvscreening.security.request.SignupRequest;
+ import learning.spring.cvscreening.security.response.MessageResponse;
+ import learning.spring.cvscreening.security.response.UserInfoResponse;
+ import learning.spring.cvscreening.security.service.UserDetailsImpl;
++import learning.spring.cvscreening.Service.UserService;
+ import org.springframework.beans.factory.annotation.Autowired;
+ import org.springframework.http.HttpHeaders;
+ import org.springframework.http.HttpStatus;
+@@ -51,7 +52,7 @@ public class AuthController {
+     private PasswordEncoder encoder;
+ 
+     @Autowired
+-    private learning.spring.cvscreening.Service.UserService userService;
++    private UserService userService;
+ 
+     @PostMapping("/signin")
+     public ResponseEntity<?> authenticateUser(@RequestBody LoginRequest loginRequest) {
+@@ -126,13 +127,8 @@ public class AuthController {
+ 
+     @PostMapping("/forgot-password")
+     public ResponseEntity<?> forgotPassword(@RequestBody ForgotPasswordRequest request) {
+-        try {
+-            userService.forgotPassword(request.getEmail());
+-            return ResponseEntity.ok(new MessageResponse("Email ─æß║╖t lß║íi mß║¡t khß║⌐u ─æ├ú ─æ╞░ß╗úc gß╗¡i! Vui l├▓ng kiß╗âm tra hß╗Öp th╞░."));
+-        } catch (Exception e) {
+-            // Trß║ú vß╗ü message chung ─æß╗â tr├ính lß╗Ö th├┤ng tin user n├áo tß╗ôn tß║íi
+-            return ResponseEntity.ok(new MessageResponse("Nß║┐u email tß╗ôn tß║íi trong hß╗ç thß╗æng, bß║ín sß║╜ nhß║¡n ─æ╞░ß╗úc email ─æß║╖t lß║íi mß║¡t khß║⌐u."));
+-        }
++        userService.forgotPassword(request.getEmail());
++        return ResponseEntity.ok(new MessageResponse("Email ─æß║╖t lß║íi mß║¡t khß║⌐u ─æ├ú ─æ╞░ß╗úc gß╗¡i! Vui l├▓ng kiß╗âm tra hß╗Öp th╞░ (bao gß╗ôm cß║ú mß╗Ñc Spam)."));
+     }
+ 
+     @PostMapping("/reset-password")
+diff --git a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Controller/BatchController.java b/src/main/java/learning/spring/cvscreening/Controller/BatchController.java
+index bcc3849..02c1e40 100644
+--- a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Controller/BatchController.java
++++ b/src/main/java/learning/spring/cvscreening/Controller/BatchController.java
+@@ -35,7 +35,7 @@ public class BatchController {
+     @PostMapping("/admin/jobs/{jobId}/batches")
+     @PreAuthorize("hasRole('ADMIN') or hasRole('HR')")
+     public ResponseEntity<BatchDTO> createBatch(@PathVariable Long jobId) {
+-        Batch batch = batchService.createBatch(jobId, jobRepository);
++        Batch batch = batchService.createBatch(jobId);
+         return new ResponseEntity<>(modelMapper.map(batch, BatchDTO.class), HttpStatus.CREATED);
+     }
+ 
+diff --git a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Controller/CandidateController.java b/src/main/java/learning/spring/cvscreening/Controller/CandidateController.java
+index 2e2d395..9328a6b 100644
+--- a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Controller/CandidateController.java
++++ b/src/main/java/learning/spring/cvscreening/Controller/CandidateController.java
+@@ -11,6 +11,9 @@ import org.springframework.http.ResponseEntity;
+ import org.springframework.security.access.prepost.PreAuthorize;
+ import org.springframework.web.bind.annotation.*;
+ 
++import java.util.List;
++import learning.spring.cvscreening.Payload.DecisionDTO;
++
+ @RestController
+ @RequestMapping("/api")
+ @PreAuthorize("hasRole('ADMIN') or hasRole('HR')")
+@@ -47,10 +50,10 @@ public class CandidateController {
+     }
+ 
+     @PostMapping("/candidates/{candidateId}/decision")
+-    public ResponseEntity<learning.spring.cvscreening.Payload.DecisionDTO> makeDecision(
++    public ResponseEntity<DecisionDTO> makeDecision(
+             @PathVariable Long candidateId, 
+-            @org.springframework.web.bind.annotation.RequestBody learning.spring.cvscreening.Payload.DecisionDTO decisionDTO) {
+-        learning.spring.cvscreening.Payload.DecisionDTO response = candidateService.makeDecision(candidateId, decisionDTO);
++            @RequestBody DecisionDTO decisionDTO) {
++        DecisionDTO response = candidateService.makeDecision(candidateId, decisionDTO);
+         return new ResponseEntity<>(response, HttpStatus.OK);
+     }
+ 
+@@ -66,19 +69,19 @@ public class CandidateController {
+     }
+ 
+     @DeleteMapping("/candidates/bulk/soft")
+-    public ResponseEntity<String> softDeleteBulk(@RequestBody java.util.List<Long> candidateIds) {
++    public ResponseEntity<String> softDeleteBulk(@RequestBody List<Long> candidateIds) {
+         candidateService.softDeleteCandidates(candidateIds);
+         return new ResponseEntity<>("Candidates moved to trash successfully", HttpStatus.OK);
+     }
+ 
+     @PatchMapping("/candidates/bulk/restore")
+-    public ResponseEntity<String> restoreBulk(@RequestBody java.util.List<Long> candidateIds) {
++    public ResponseEntity<String> restoreBulk(@RequestBody List<Long> candidateIds) {
+         candidateService.restoreCandidates(candidateIds);
+         return new ResponseEntity<>("Candidates restored successfully", HttpStatus.OK);
+     }
+ 
+     @DeleteMapping("/candidates/bulk/hard")
+-    public ResponseEntity<String> hardDeleteBulk(@RequestBody java.util.List<Long> candidateIds) {
++    public ResponseEntity<String> hardDeleteBulk(@RequestBody List<Long> candidateIds) {
+         candidateService.hardDeleteCandidates(candidateIds);
+         return new ResponseEntity<>("Candidates deleted permanently", HttpStatus.OK);
+     }
+diff --git a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Repositories/CandidateRepository.java b/src/main/java/learning/spring/cvscreening/Repositories/CandidateRepository.java
+index e345e8d..f3ebed3 100644
+--- a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Repositories/CandidateRepository.java
++++ b/src/main/java/learning/spring/cvscreening/Repositories/CandidateRepository.java
+@@ -8,10 +8,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
+ import org.springframework.data.jpa.repository.Query;
+ import org.springframework.data.repository.query.Param;
+ 
++import java.util.List;
++import java.time.Instant;
++
+ public interface CandidateRepository extends JpaRepository<Candidate, Long> {
+ 
+-    java.util.List<Candidate> findByCvFileCvFileId(Long cvFileId);
+-    java.util.List<Candidate> findByCvFileCvFileIdIn(java.util.List<Long> cvFileIds);
++    List<Candidate> findByCvFileCvFileId(Long cvFileId);
++    List<Candidate> findByCvFileCvFileIdIn(List<Long> cvFileIds);
+ 
+     @Query("""
+                 SELECT c FROM Candidate c
+@@ -64,5 +67,5 @@ public interface CandidateRepository extends JpaRepository<Candidate, Long> {
+                 GROUP BY CAST(c.createdAt AS date)
+                 ORDER BY day
+             """)
+-    java.util.List<Object[]> countDailyCreatedSince(@Param("since") java.time.Instant since);
++    List<Object[]> countDailyCreatedSince(@Param("since") Instant since);
+ }
+diff --git a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Service/BatchService.java b/src/main/java/learning/spring/cvscreening/Service/BatchService.java
+index c1f61ae..e636b78 100644
+--- a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Service/BatchService.java
++++ b/src/main/java/learning/spring/cvscreening/Service/BatchService.java
+@@ -9,7 +9,7 @@ import java.io.IOException;
+ import java.util.List;
+ 
+ public interface BatchService {
+-    Batch createBatch(Long jobId, JobRepository jobRepository);
++    Batch createBatch(Long jobId);
+     Batch getBatchById(Long batchId);
+     List<Batch> getByJobId(Long jobId);
+     CvFile uploadFile(Long batchId, MultipartFile file) throws IOException;
+diff --git a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Service/BatchServiceImpl.java b/src/main/java/learning/spring/cvscreening/Service/BatchServiceImpl.java
+index 34eb9a7..7a940a5 100644
+--- a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Service/BatchServiceImpl.java
++++ b/src/main/java/learning/spring/cvscreening/Service/BatchServiceImpl.java
+@@ -2,10 +2,7 @@ package learning.spring.cvscreening.Service;
+ 
+ import com.fasterxml.jackson.databind.JsonNode;
+ import com.fasterxml.jackson.databind.ObjectMapper;
+-import learning.spring.cvscreening.Repositories.BatchRepository;
+-import learning.spring.cvscreening.Repositories.CandidateRepository;
+-import learning.spring.cvscreening.Repositories.CvFileRepository;
+-import learning.spring.cvscreening.Repositories.ScoreResultRepository;
++import learning.spring.cvscreening.Repositories.*;
+ import learning.spring.cvscreening.exception.ResourceNotFoundException;
+ import learning.spring.cvscreening.model.*;
+ import org.slf4j.Logger;
+@@ -42,6 +39,9 @@ public class BatchServiceImpl implements BatchService {
+     @Autowired
+     private ScoreResultRepository scoreResultRepository;
+ 
++    @Autowired
++    private JobRepository jobRepository;
++
+     @Autowired
+     private CvParserService cvParserService;
+ 
+@@ -59,7 +59,7 @@ public class BatchServiceImpl implements BatchService {
+     // ========== BATCH CRUD ==========
+ 
+     @Override
+-    public Batch createBatch(Long jobId, learning.spring.cvscreening.Repositories.JobRepository jobRepository) {
++    public Batch createBatch(Long jobId) {
+         Job job = jobRepository.findById(jobId)
+                 .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+ 
+@@ -129,27 +129,27 @@ public class BatchServiceImpl implements BatchService {
+ 
+             for (CvFile cvFile : cvFiles) {
+                 try {
+-                    log.info("  ΓåÆ Parsing file: {}, storagePath: {}, mimeType: {}",
++                    log.info("Parsing file: {}, storagePath: {}, mimeType: {}",
+                             cvFile.getOriginalFilename(), cvFile.getStoragePath(), cvFile.getMimeType());
+ 
+                     // Kiß╗âm tra file c├│ tß╗ôn tß║íi kh├┤ng
+                     java.io.File physicalFile = new java.io.File(cvFile.getStoragePath());
+                     if (!physicalFile.exists()) {
+-                        log.error("   File NOT FOUND on disk: {}", cvFile.getStoragePath());
++                        log.error("File NOT FOUND on disk: {}", cvFile.getStoragePath());
+                         throw new Exception("File not found at: " + cvFile.getStoragePath());
+                     }
+ 
+                     String parsedText = cvParserService.parseText(cvFile.getStoragePath(), cvFile.getMimeType());
+                     if (parsedText == null || parsedText.isBlank()) {
+-                        log.warn("   File parsed but content empty: {}", cvFile.getOriginalFilename());
++                        log.warn("File parsed but content empty: {}", cvFile.getOriginalFilename());
+                     }
+                     cvFile.setParsedText(parsedText);
+                     cvFile.setStatus(ProcessingStatus.DONE);
+                     cvFileRepository.save(cvFile);
+-                    log.info("   Parsed OK: {} ({} chars)", cvFile.getOriginalFilename(),
++                    log.info(" Parsed OK: {} ({} chars)", cvFile.getOriginalFilename(),
+                             parsedText != null ? parsedText.length() : 0);
+                 } catch (Exception e) {
+-                    log.error("   Failed to parse: {} - {}", cvFile.getOriginalFilename(), e.getMessage());
++                    log.error(" Failed to parse: {} - {}", cvFile.getOriginalFilename(), e.getMessage());
+                     cvFile.setStatus(ProcessingStatus.FAILED);
+                     cvFile.setErrorMessage("Parse error: " + e.getMessage());
+                     cvFileRepository.save(cvFile);
+@@ -169,10 +169,10 @@ public class BatchServiceImpl implements BatchService {
+             }
+ 
+             // ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ PHASE 2: EMBEDDING SIMILARITY (BATCH) ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+-            // Thay v├¼ gß╗ìi embed() tß╗½ng CV mß╗Öt (N request ri├¬ng lß║╗), ta d├╣ng batchEmbed()
+-            // ─æß╗â gß╗¡i Tß║ñT Cß║ó text CV l├¬n API trong 1 request duy nhß║Ñt ΓåÆ nhanh h╞ín 20-40 lß║ºn.
++            // Thay v├¼ gß╗ìi embed() tß╗½ng CV mß╗Öt (N request ri├¬ng lß║╗), d├╣ng batchEmbed()
++            // ─æß╗â gß╗¡i Tß║ñT Cß║ó text CV l├¬n API trong 1 request duy nhß║Ñt
+             log.info("Phase 2/4: Batch Embedding... ({} files)", parsedFiles.size());
+-            batch.setProgressMessage("─Éang t├¡nh to├ín");
++            batch.setProgressMessage("─Éang t├¡nh to├ín embedding similarity...");
+             batchRepository.save(batch);
+ 
+             // Tß║ío JD text & embedding (chß╗ë 1 text ΓåÆ d├╣ng embed() ─æ╞ín lß║╗)
+@@ -180,9 +180,9 @@ public class BatchServiceImpl implements BatchService {
+             double[] jdVector = null;
+             try {
+                 jdVector = embeddingService.embed(jdText);
+-                log.info(" JD Embedding generated");
++                log.info("JD Embedding generated");
+             } catch (Exception e) {
+-                log.warn(" JD Embedding failed: {}", e.getMessage());
++                log.warn("JD Embedding failed: {}", e.getMessage());
+             }
+ 
+             // Batch embed tß║Ñt cß║ú CV c├╣ng l├║c
+@@ -204,16 +204,16 @@ public class BatchServiceImpl implements BatchService {
+                         if (i < cvVectors.size() && cvVectors.get(i).length > 0) {
+                             double similarity = embeddingService.cosineSimilarity(jdVector, cvVectors.get(i));
+                             similarityMap.put(cvFile.getCvFileId(), similarity);
+-                            log.info("  Γ£ô Similarity {}/{}: {} ΓåÆ {}", i + 1, parsedFiles.size(),
++                            log.info(" Similarity {}/{}: {} ΓåÆ {}", i + 1, parsedFiles.size(),
+                                     cvFile.getOriginalFilename(), String.format("%.3f", similarity));
+                         } else {
+                             similarityMap.put(cvFile.getCvFileId(), 0.0);
+                         }
+                     }
+-                    log.info("  Batch embedding ho├án tß║Ñt: {} vectors", cvVectors.size());
++                    log.info("Batch embedding ho├án tß║Ñt: {} vectors", cvVectors.size());
+ 
+                 } catch (Exception e) {
+-                    log.warn("  Batch embedding failed, tß║Ñt cß║ú CV nhß║¡n similarity = 0: {}", e.getMessage());
++                    log.warn(" Batch embedding failed, tß║Ñt cß║ú CV nhß║¡n similarity = 0: {}", e.getMessage());
+                     for (CvFile cvFile : parsedFiles) {
+                         similarityMap.put(cvFile.getCvFileId(), 0.0);
+                     }
+@@ -232,14 +232,6 @@ public class BatchServiceImpl implements BatchService {
+ 
+             // ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ NG╞»ß╗áNG Lß╗îC SIMILARITY (CUTOFF) ΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇΓöÇ
+             // Mß╗Ñc ─æ├¡ch: Chß╗ë ─æ╞░a nhß╗»ng CV c├│ ─æß╗Ö t╞░╞íng ─æß╗ông ─æß╗º cao v├áo Phase 3 (LLM).
+-            // CV c├│ similarity qu├í thß║Ñp (d╞░ß╗¢i ng╞░ß╗íng) sß║╜ KH├öNG gß╗ìi LLM ΓåÆ tiß║┐t kiß╗çm tiß╗ün + thß╗¥i gian.
+-            //
+-            // C├üCH HOß║áT ─Éß╗ÿNG:
+-            // - SIMILARITY_CUTOFF = 0.3 ΓåÆ CV c├│ similarity < 30% sß║╜ bß╗ï bß╗Å qua khß╗Åi LLM.
+-            //   (V├¡ dß╗Ñ: nß╗Öp CV kß║┐ to├ín cho job IT ΓåÆ similarity th╞░ß╗¥ng < 0.2 ΓåÆ tß╗▒ ─æß╗Öng loß║íi)
+-            // - MAX_LLM_CANDIDATES = 50 ΓåÆ Tß╗æi ─æa 50 CV ─æ╞░ß╗úc ─æ╞░a v├áo LLM ─æ├ính gi├í chi tiß║┐t.
+-            //   (Ph├▓ng tr╞░ß╗¥ng hß╗úp c├│ 500 CV ─æß╗üu v╞░ß╗út ng╞░ß╗íng ΓåÆ giß╗¢i hß║ín chi ph├¡ API)
+-            //
+             // Nß║╛U MUß╗ÉN Tß║«T NG╞»ß╗áNG Lß╗îC (cho tß║Ñt cß║ú CV ─æi v├áo LLM):
+             //   ─Éß║╖t SIMILARITY_CUTOFF = 0.0 v├á MAX_LLM_CANDIDATES = Integer.MAX_VALUE
+             //   Hoß║╖c comment (//) to├án bß╗Ö block "Ng╞░ß╗íng Lß╗ìc" b├¬n d╞░ß╗¢i v├á ─æß╗òi qualifiedFiles ΓåÆ parsedFiles
+@@ -285,7 +277,7 @@ public class BatchServiceImpl implements BatchService {
+ 
+             for (CvFile cvFile : qualifiedFiles) {
+                 int current = processedCount.incrementAndGet();
+-                batch.setProgressMessage(String.format("─Éang AI ─æ├ính gi├í CV %d/%d...", current, qualifiedFiles.size()));
++                batch.setProgressMessage(String.format("AI ─æang ─æ├ính gi├í CV %d/%d...", current, qualifiedFiles.size()));
+                 batchRepository.save(batch);
+ 
+                 try {
+@@ -302,17 +294,17 @@ public class BatchServiceImpl implements BatchService {
+                     double similarity = similarityMap.getOrDefault(cvFile.getCvFileId(), 0.0);
+                     computeHybridScoreAndSave(candidate, evaluation, weights, similarity);
+ 
+-                    log.info("  Γ£ô LLM {}/{}: {} ΓåÆ Score: {}", current, qualifiedFiles.size(),
++                    log.info("  LLM {}/{}: {} ΓåÆ Score: {}", current, qualifiedFiles.size(),
+                             cvFile.getOriginalFilename(), evaluation.path("skillsScore").asInt());
+ 
+                 } catch (Exception e) {
+-                    log.error("   LLM failed {}/{}: {} - {}", current, qualifiedFiles.size(),
++                    log.error("  Γ£ù LLM failed {}/{}: {} - {}", current, qualifiedFiles.size(),
+                             cvFile.getOriginalFilename(), e.getMessage());
+ 
+                     // Nß║┐u rate limit ΓåÆ t─âng delay
+                     if (e.getMessage() != null && e.getMessage().contains("429")) {
+                         llmDelayMs = Math.min(llmDelayMs * 2, 15000);
+-                        log.warn(" Rate limited, t─âng delay l├¬n {}ms", llmDelayMs);
++                        log.warn("  ΓÜá Rate limited, t─âng delay l├¬n {}ms", llmDelayMs);
+                     }
+ 
+                     // Vß║½n tß║ío Candidate vß╗¢i score = 0
+diff --git a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Service/CandidateService.java b/src/main/java/learning/spring/cvscreening/Service/CandidateService.java
+index 2fd3a70..4918de4 100644
+--- a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Service/CandidateService.java
++++ b/src/main/java/learning/spring/cvscreening/Service/CandidateService.java
+@@ -2,7 +2,9 @@ package learning.spring.cvscreening.Service;
+ 
+ import learning.spring.cvscreening.Payload.CandidateDetailDTO;
+ import learning.spring.cvscreening.Payload.CandidateResponse;
++import learning.spring.cvscreening.Payload.DecisionDTO;
+ import learning.spring.cvscreening.model.DecisionStatus;
++import java.util.List;
+ 
+ public interface CandidateService {
+     CandidateResponse listCandidatesByJob(Long jobId, String search, DecisionStatus status, 
+@@ -11,10 +13,10 @@ public interface CandidateService {
+                                         Integer pageNumber, Integer pageSize, 
+                                         String sortBy, String sortOrder);
+     CandidateDetailDTO getCandidateDetail(Long candidateId);
+-    learning.spring.cvscreening.Payload.DecisionDTO makeDecision(Long candidateId, learning.spring.cvscreening.Payload.DecisionDTO decisionDTO);
++    DecisionDTO makeDecision(Long candidateId, DecisionDTO decisionDTO);
+     
+     CandidateResponse getTrashCandidates(Long jobId, Integer pageNumber, Integer pageSize);
+-    void softDeleteCandidates(java.util.List<Long> candidateIds);
+-    void restoreCandidates(java.util.List<Long> candidateIds);
+-    void hardDeleteCandidates(java.util.List<Long> candidateIds);
++    void softDeleteCandidates(List<Long> candidateIds);
++    void restoreCandidates(List<Long> candidateIds);
++    void hardDeleteCandidates(List<Long> candidateIds);
+ }
+diff --git a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Service/CandidateServiceImpl.java b/src/main/java/learning/spring/cvscreening/Service/CandidateServiceImpl.java
+index 85585d8..18de44d 100644
+--- a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Service/CandidateServiceImpl.java
++++ b/src/main/java/learning/spring/cvscreening/Service/CandidateServiceImpl.java
+@@ -180,7 +180,7 @@ public class CandidateServiceImpl implements CandidateService {
+         Pageable pageable = PageRequest.of(pageNumber, pageSize, Sort.by("deletedAt").descending());
+         Page<Candidate> candidatePage = candidateRepository.findByJobIdAndIsDeletedTrue(jobId, pageable);
+ 
+-        java.util.List<CandidateDTO> content = candidatePage.getContent().stream()
++        List<CandidateDTO> content = candidatePage.getContent().stream()
+                 .map(c -> {
+                     CandidateDTO dto = modelMapper.map(c, CandidateDTO.class);
+                     if (c.getDeletedAt() != null) {
+@@ -202,8 +202,8 @@ public class CandidateServiceImpl implements CandidateService {
+     }
+ 
+     @Override
+-    public void softDeleteCandidates(java.util.List<Long> candidateIds) {
+-        java.util.List<Candidate> candidates = candidateRepository.findAllById(candidateIds);
++    public void softDeleteCandidates(List<Long> candidateIds) {
++        List<Candidate> candidates = candidateRepository.findAllById(candidateIds);
+         for (Candidate c : candidates) {
+             if (!c.isDeleted()) {
+                 c.setDeleted(true);
+@@ -221,8 +221,8 @@ public class CandidateServiceImpl implements CandidateService {
+     }
+ 
+     @Override
+-    public void restoreCandidates(java.util.List<Long> candidateIds) {
+-        java.util.List<Candidate> candidates = candidateRepository.findAllById(candidateIds);
++    public void restoreCandidates(List<Long> candidateIds) {
++        List<Candidate> candidates = candidateRepository.findAllById(candidateIds);
+         for (Candidate c : candidates) {
+             if (c.isDeleted()) {
+                 c.setDeleted(false);
+@@ -239,7 +239,7 @@ public class CandidateServiceImpl implements CandidateService {
+ 
+     @Override
+     @Transactional
+-    public void hardDeleteCandidates(java.util.List<Long> candidateIds) {
++    public void hardDeleteCandidates(List<Long> candidateIds) {
+         if (candidateIds == null || candidateIds.isEmpty()) return;
+ 
+         // 1. X├│a Decision (FK decisions.candidate_id)
+diff --git a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Service/LlmEvaluationService.java b/src/main/java/learning/spring/cvscreening/Service/LlmEvaluationService.java
+index 8b4a356..581f8cd 100644
+--- a/E:/DA/cv-screening/cv-screening_be/src/main/java/learning/spring/cvscreening/Service/LlmEvaluationService.java
++++ b/src/main/java/learning/spring/cvscreening/Service/LlmEvaluationService.java
+@@ -189,7 +189,6 @@ public class LlmEvaluationService {
+ 
+             // === GENERATION CONFIG ===
+             // gemini-2.5-flash l├á "thinking model" ΓÇö c├│ qu├í tr├¼nh suy luß║¡n nß╗Öi bß╗Ö
+-            // g├óy ra ch├¬nh lß╗çch ─æiß╗âm Cß╗░C Lß╗ÜN (44% vs 76%) d├╣ temperature = 0.
+             // ─Éß╗â khß║»c phß╗Ñc, cß║ºn cß║Ñu h├¼nh ─æß║ºy ─æß╗º:
+             ObjectNode config = root.putObject("generationConfig");
+             config.put("temperature", 0.0);    // Kh├┤ng random ß╗ƒ output
+diff --git a/E:/DA/cv-screening/cv-screening_be/src/main/resources/application.properties b/src/main/resources/application.properties
+index d1370d8..6788cf9 100644
+--- a/E:/DA/cv-screening/cv-screening_be/src/main/resources/application.properties
++++ b/src/main/resources/application.properties
+@@ -1,13 +1,13 @@
+ spring.application.name=cv-screening
+ spring.datasource.url=jdbc:mysql://localhost:3306/cv_screening
+ spring.datasource.username=root
+-spring.datasource.password=123456
++spring.datasource.password=${DB_PASSWORD}
+ spring.jpa.open-in-view=false
+ spring.jpa.hibernate.ddl-auto=update
+ logging.level.learning.spring.cvscreening.Service.BatchServiceImpl=DEBUG
+ 
+ # JWT Cookie
+-spring.app.jwtSecret=cvScreeningSecretKey2024ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefgh
++spring.app.jwtSecret=${JWT_SECRET}
+ spring.app.jwtExpirationMs=86400000
+ spring.ecom.app.jwtCookieName=cvScreeningJwt
+ 
+@@ -23,7 +23,7 @@ frontend.url=http://localhost:5173/
+ 
+ # AI Configuration
+ ai.provider=gemini
+-ai.gemini.api-key=AIzaSyCYcZIEcx6ohIws_s6NgMsUG2fMdnMPZ9Y
++ai.gemini.api-key=${GEMINI_API_KEY}
+ ai.gemini.model=gemini-2.5-flash
+ ai.gemini.embedding-model=models/gemini-embedding-001
+ 
+@@ -31,7 +31,7 @@ ai.gemini.embedding-model=models/gemini-embedding-001
+ spring.mail.host=smtp.gmail.com
+ spring.mail.port=587
+ spring.mail.username=teyang.ht@gmail.com
+-spring.mail.password=hgjzighjevmxseuu
++spring.mail.password=${MAIL_PASSWORD}
+ spring.mail.properties.mail.smtp.auth=true
+ spring.mail.properties.mail.smtp.starttls.enable=true
+ 

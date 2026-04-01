@@ -11,6 +11,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+import learning.spring.cvscreening.Payload.DecisionDTO;
+
 @RestController
 @RequestMapping("/api")
 @PreAuthorize("hasRole('ADMIN') or hasRole('HR')")
@@ -47,10 +50,10 @@ public class CandidateController {
     }
 
     @PostMapping("/candidates/{candidateId}/decision")
-    public ResponseEntity<learning.spring.cvscreening.Payload.DecisionDTO> makeDecision(
+    public ResponseEntity<DecisionDTO> makeDecision(
             @PathVariable Long candidateId, 
-            @org.springframework.web.bind.annotation.RequestBody learning.spring.cvscreening.Payload.DecisionDTO decisionDTO) {
-        learning.spring.cvscreening.Payload.DecisionDTO response = candidateService.makeDecision(candidateId, decisionDTO);
+            @RequestBody DecisionDTO decisionDTO) {
+        DecisionDTO response = candidateService.makeDecision(candidateId, decisionDTO);
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
@@ -66,19 +69,19 @@ public class CandidateController {
     }
 
     @DeleteMapping("/candidates/bulk/soft")
-    public ResponseEntity<String> softDeleteBulk(@RequestBody java.util.List<Long> candidateIds) {
+    public ResponseEntity<String> softDeleteBulk(@RequestBody List<Long> candidateIds) {
         candidateService.softDeleteCandidates(candidateIds);
         return new ResponseEntity<>("Candidates moved to trash successfully", HttpStatus.OK);
     }
 
     @PatchMapping("/candidates/bulk/restore")
-    public ResponseEntity<String> restoreBulk(@RequestBody java.util.List<Long> candidateIds) {
+    public ResponseEntity<String> restoreBulk(@RequestBody List<Long> candidateIds) {
         candidateService.restoreCandidates(candidateIds);
         return new ResponseEntity<>("Candidates restored successfully", HttpStatus.OK);
     }
 
     @DeleteMapping("/candidates/bulk/hard")
-    public ResponseEntity<String> hardDeleteBulk(@RequestBody java.util.List<Long> candidateIds) {
+    public ResponseEntity<String> hardDeleteBulk(@RequestBody List<Long> candidateIds) {
         candidateService.hardDeleteCandidates(candidateIds);
         return new ResponseEntity<>("Candidates deleted permanently", HttpStatus.OK);
     }

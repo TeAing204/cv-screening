@@ -9,7 +9,7 @@ import java.io.IOException;
 import java.util.List;
 
 public interface BatchService {
-    Batch createBatch(Long jobId, JobRepository jobRepository);
+    Batch createBatch(Long jobId);
     Batch getBatchById(Long batchId);
     List<Batch> getByJobId(Long jobId);
     CvFile uploadFile(Long batchId, MultipartFile file) throws IOException;
