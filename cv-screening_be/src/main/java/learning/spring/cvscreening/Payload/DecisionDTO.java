@@ -1,4 +1,4 @@
-package learning.spring.cvscreening.Payload;
+package learning.spring.cvscreening.payload;
 
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;

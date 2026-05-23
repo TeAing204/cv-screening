@@ -1,6 +1,6 @@
-package learning.spring.cvscreening.Controller;
+package learning.spring.cvscreening.controller;
 
-import learning.spring.cvscreening.Service.UserService;
+import learning.spring.cvscreening.service.interfaces.UserService;
 import learning.spring.cvscreening.security.request.ChangePasswordRequest;
 import learning.spring.cvscreening.security.request.UpdateProfileRequest;
 import learning.spring.cvscreening.security.response.MessageResponse;
@@ -27,13 +27,13 @@ public class UserController {
     public ResponseEntity<?> updateProfile(@RequestBody UpdateProfileRequest req, Authentication authentication) {
         UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
         userService.updateProfile(userDetails.getId(), req);
-        return ResponseEntity.ok(new MessageResponse("Cập nhật thông tin thành công!"));
+        return ResponseEntity.ok(new MessageResponse("Cáº­p nháº­t thÃ´ng tin thÃ nh cÃ´ng!"));
     }
 
     @PostMapping("/change-password")
     public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequest req, Authentication authentication) {
         UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
         userService.changePassword(userDetails.getId(), req);
-        return ResponseEntity.ok(new MessageResponse("Đổi mật khẩu thành công!"));
+        return ResponseEntity.ok(new MessageResponse("Äá»•i máº­t kháº©u thÃ nh cÃ´ng!"));
     }
 }

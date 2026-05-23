@@ -1,7 +1,7 @@
-package learning.spring.cvscreening.Controller;
+package learning.spring.cvscreening.controller;
 
-import learning.spring.cvscreening.Payload.DashboardDTO;
-import learning.spring.cvscreening.Service.DashboardService;
+import learning.spring.cvscreening.payload.DashboardDTO;
+import learning.spring.cvscreening.service.interfaces.DashboardService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

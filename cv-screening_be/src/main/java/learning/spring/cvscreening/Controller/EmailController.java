@@ -1,8 +1,8 @@
-package learning.spring.cvscreening.Controller;
+package learning.spring.cvscreening.controller;
 
-import learning.spring.cvscreening.Payload.EmailTemplateDTO;
-import learning.spring.cvscreening.Payload.SendEmailRequest;
-import learning.spring.cvscreening.Service.EmailTemplateService;
+import learning.spring.cvscreening.payload.EmailTemplateDTO;
+import learning.spring.cvscreening.payload.SendEmailRequest;
+import learning.spring.cvscreening.service.interfaces.EmailTemplateService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

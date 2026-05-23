@@ -1,6 +1,6 @@
 package learning.spring.cvscreening.config;
 
-import learning.spring.cvscreening.Repositories.RoleRepository;
+import learning.spring.cvscreening.repository.RoleRepository;
 import learning.spring.cvscreening.model.AppRole;
 import learning.spring.cvscreening.model.Role;
 import org.springframework.boot.CommandLineRunner;

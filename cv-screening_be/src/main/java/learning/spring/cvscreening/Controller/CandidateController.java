@@ -1,8 +1,8 @@
-package learning.spring.cvscreening.Controller;
+package learning.spring.cvscreening.controller;
 
-import learning.spring.cvscreening.Payload.CandidateDetailDTO;
-import learning.spring.cvscreening.Payload.CandidateResponse;
-import learning.spring.cvscreening.Service.CandidateService;
+import learning.spring.cvscreening.payload.CandidateDetailDTO;
+import learning.spring.cvscreening.payload.CandidateResponse;
+import learning.spring.cvscreening.service.interfaces.CandidateService;
 import learning.spring.cvscreening.config.AppConstants;
 import learning.spring.cvscreening.model.DecisionStatus;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,7 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import learning.spring.cvscreening.Payload.DecisionDTO;
+import learning.spring.cvscreening.payload.DecisionDTO;
 
 @RestController
 @RequestMapping("/api")

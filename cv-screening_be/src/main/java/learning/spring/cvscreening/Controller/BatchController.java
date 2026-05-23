@@ -1,10 +1,10 @@
-package learning.spring.cvscreening.Controller;
+package learning.spring.cvscreening.controller;
 
-import learning.spring.cvscreening.Payload.BatchDTO;
-import learning.spring.cvscreening.Payload.BatchDetailDTO;
-import learning.spring.cvscreening.Payload.CvFileDTO;
-import learning.spring.cvscreening.Repositories.JobRepository;
-import learning.spring.cvscreening.Service.BatchService;
+import learning.spring.cvscreening.payload.BatchDTO;
+import learning.spring.cvscreening.payload.BatchDetailDTO;
+import learning.spring.cvscreening.payload.CvFileDTO;
+import learning.spring.cvscreening.repository.JobRepository;
+import learning.spring.cvscreening.service.interfaces.BatchService;
 import learning.spring.cvscreening.model.Batch;
 import learning.spring.cvscreening.model.CvFile;
 import org.modelmapper.ModelMapper;

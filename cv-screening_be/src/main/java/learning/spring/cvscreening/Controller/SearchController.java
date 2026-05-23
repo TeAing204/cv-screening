@@ -1,7 +1,7 @@
-package learning.spring.cvscreening.Controller;
+package learning.spring.cvscreening.controller;
 
-import learning.spring.cvscreening.Payload.GlobalSearchDTO;
-import learning.spring.cvscreening.Service.SearchService;
+import learning.spring.cvscreening.payload.GlobalSearchDTO;
+import learning.spring.cvscreening.service.interfaces.SearchService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

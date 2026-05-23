@@ -1,9 +1,9 @@
-package learning.spring.cvscreening.Controller;
+package learning.spring.cvscreening.controller;
 
 import jakarta.validation.Valid;
-import learning.spring.cvscreening.Payload.JobDTO;
-import learning.spring.cvscreening.Payload.JobResponse;
-import learning.spring.cvscreening.Service.JobService;
+import learning.spring.cvscreening.payload.JobDTO;
+import learning.spring.cvscreening.payload.JobResponse;
+import learning.spring.cvscreening.service.interfaces.JobService;
 import learning.spring.cvscreening.config.AppConstants;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;

@@ -4,12 +4,9 @@ import {
   MdWork, MdGroup, MdPsychology, MdCheckCircle, MdTrendingUp, MdTrendingDown,
   MdCalendarToday, MdCloudUpload, MdSmartToy, MdThumbUp, MdThumbDown,
   MdArrowForward, MdSchedule, MdFilterList, MdCompareArrows, MdWarning,
-  MdOpenInNew
+  MdOpenInNew, MdSettings, MdErrorOutline
 } from 'react-icons/md'
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
-  AreaChart, Area, PieChart, Pie, Cell,
-} from 'recharts'
+import Chart from 'react-apexcharts'
 import dashboardApi from '../api/dashboardApi'
 
 const COLORS = {
@@ -52,15 +49,25 @@ function timeAgo(timestamp) {
 }
 
 const ACTION_ICONS = {
-  'Hoàn tất đánh giá AI': '🤖',
-  'Đang xử lý CV': '⚙️',
-  'Lỗi xử lý batch': '❌',
-  'Tải lên CV': '📤',
+  'Hoàn tất đánh giá AI': <MdSmartToy className="text-purple-500" size={18} />,
+  'Đang xử lý CV': <MdSettings className="text-slate-500 animate-spin" size={18} />,
+  'Lỗi xử lý batch': <MdErrorOutline className="text-red-500" size={18} />,
+  'Tải lên CV': <MdCloudUpload className="text-[#137fec]" size={18} />,
 }
 
 export default function DashboardPage() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
+
+  // Dark mode detection
+  const [isDark, setIsDark] = useState(false)
+  useEffect(() => {
+    const check = () => setIsDark(document.documentElement.classList.contains('dark'))
+    check()
+    const obs = new MutationObserver(check)
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    return () => obs.disconnect()
+  }, [])
 
   useEffect(() => {
     fetchDashboard()
@@ -181,18 +188,22 @@ export default function DashboardPage() {
         <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
           <h4 className="text-base font-bold text-slate-900 dark:text-white mb-6">Ứng viên theo Vị trí</h4>
           {barData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={280}>
-              <BarChart data={barData} layout="vertical" margin={{ left: 10, right: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                <XAxis type="number" tick={{ fontSize: 12 }} />
-                <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={130} />
-                <Tooltip
-                  contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 13 }}
-                  formatter={(value) => [`${value} ứng viên`]}
-                />
-                <Bar dataKey="candidates" radius={[0, 6, 6, 0]} fill={COLORS.blue} />
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="w-full h-[280px]">
+              <Chart key={`bar-${isDark}`} type="bar" height={280} options={{
+                chart: { type: 'bar', background: 'transparent', toolbar: { show: false }, fontFamily: 'Inter, system-ui, sans-serif' },
+                theme: { mode: isDark ? 'dark' : 'light' },
+                plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: '55%',
+                  background: { enabled: false } } },
+                colors: ['#137fec'],
+                fill: { type: 'gradient', gradient: { shade: 'light', type: 'horizontal', shadeIntensity: 0.2, opacityFrom: 1, opacityTo: 0.85 } },
+                dataLabels: { enabled: true, style: { fontSize: '12px', fontWeight: 700 },
+                  formatter: v => v, offsetX: 5 },
+                grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 3, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } } },
+                xaxis: { categories: barData.map(d => d.name), labels: { style: { fontSize: '12px', colors: isDark ? '#94a3b8' : '#64748b' } } },
+                yaxis: { labels: { style: { fontSize: '11px', colors: isDark ? '#94a3b8' : '#64748b' }, maxWidth: 140 } },
+                tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: v => `${v} ứng viên` } },
+              }} series={[{ name: 'Ứng viên', data: barData.map(d => d.candidates) }]} />
+            </div>
           ) : (
             <div className="h-64 flex items-center justify-center text-slate-400 text-sm">Chưa có dữ liệu</div>
           )}
@@ -237,27 +248,24 @@ export default function DashboardPage() {
         <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
           <h4 className="text-base font-bold text-slate-900 dark:text-white mb-6">Xu hướng CV theo Thời gian</h4>
           {trendData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={280}>
-              <AreaChart data={trendData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-                <defs>
-                  <linearGradient id="gradBlue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={COLORS.blue} stopOpacity={0.2} />
-                    <stop offset="95%" stopColor={COLORS.blue} stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="gradPurple" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={COLORS.purple} stopOpacity={0.2} />
-                    <stop offset="95%" stopColor={COLORS.purple} stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 11 }} tickFormatter={d => d.slice(5)} />
-                <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 13 }} />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Area type="monotone" dataKey="uploaded" name="CV Tải lên" stroke={COLORS.blue} fill="url(#gradBlue)" strokeWidth={2} />
-                <Area type="monotone" dataKey="scored" name="CV Đã đánh giá" stroke={COLORS.purple} fill="url(#gradPurple)" strokeWidth={2} strokeDasharray="5 5" />
-              </AreaChart>
-            </ResponsiveContainer>
+            <div className="w-full h-[280px]">
+              <Chart key={`area-${isDark}`} type="area" height={280} options={{
+                chart: { type: 'area', background: 'transparent', toolbar: { show: false }, fontFamily: 'Inter, system-ui, sans-serif', zoom: { enabled: false } },
+                theme: { mode: isDark ? 'dark' : 'light' },
+                colors: [COLORS.blue, COLORS.purple],
+                stroke: { curve: 'smooth', width: [2.5, 2], dashArray: [0, 5] },
+                fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.25, opacityTo: 0.02, stops: [0, 95, 100] } },
+                dataLabels: { enabled: false },
+                grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 3 },
+                xaxis: { categories: trendData.map(d => d.date.slice(5)), labels: { style: { fontSize: '11px', colors: isDark ? '#94a3b8' : '#64748b' } } },
+                yaxis: { labels: { style: { fontSize: '12px', colors: isDark ? '#94a3b8' : '#64748b' } } },
+                tooltip: { theme: isDark ? 'dark' : 'light', shared: true, intersect: false },
+                legend: { fontSize: '12px', labels: { colors: isDark ? '#94a3b8' : '#64748b' } },
+              }} series={[
+                { name: 'CV Tải lên', data: trendData.map(d => d.uploaded) },
+                { name: 'CV Đã đánh giá', data: trendData.map(d => d.scored) },
+              ]} />
+            </div>
           ) : (
             <div className="h-64 flex items-center justify-center text-slate-400 text-sm">Chưa có dữ liệu</div>
           )}
@@ -268,19 +276,21 @@ export default function DashboardPage() {
           <h4 className="text-base font-bold text-slate-900 dark:text-white mb-1">Phân bổ Điểm AI</h4>
           <p className="text-xs text-slate-500 mb-6">Phân bổ điểm tổng (0–100)</p>
           {scoreDistData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={scoreDistData} margin={{ top: 15, right: 5, bottom: 5, left: -10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis dataKey="range" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 12 }} />
-                <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 13 }} formatter={(v) => [`${v} ứng viên`]} />
-                <Bar dataKey="count" radius={[6, 6, 0, 0]} label={{ position: 'top', fontSize: 11, fontWeight: 700 }}>
-                  {scoreDistData.map((entry, idx) => (
-                    <Cell key={idx} fill={entry.fill} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            <div className="w-full h-[250px]">
+              <Chart key={`hist-${isDark}`} type="bar" height={250} options={{
+                chart: { type: 'bar', background: 'transparent', toolbar: { show: false }, fontFamily: 'Inter, system-ui, sans-serif' },
+                theme: { mode: isDark ? 'dark' : 'light' },
+                plotOptions: { bar: { borderRadius: 6, columnWidth: '55%', distributed: true } },
+                colors: SCORE_COLORS,
+                fill: { type: 'gradient', gradient: { shade: 'light', type: 'vertical', shadeIntensity: 0.15, opacityFrom: 1, opacityTo: 0.85 } },
+                dataLabels: { enabled: true, style: { fontSize: '11px', fontWeight: 700 }, offsetY: -4, formatter: v => v > 0 ? v : '' },
+                grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 3, yaxis: { lines: { show: true } }, xaxis: { lines: { show: false } } },
+                xaxis: { categories: scoreDistData.map(d => d.range), labels: { style: { fontSize: '11px', colors: isDark ? '#94a3b8' : '#64748b' } } },
+                yaxis: { labels: { style: { fontSize: '12px', colors: isDark ? '#94a3b8' : '#64748b' } } },
+                tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: v => `${v} ứng viên` } },
+                legend: { show: false },
+              }} series={[{ name: 'Ứng viên', data: scoreDistData.map(d => d.count) }]} />
+            </div>
           ) : (
             <div className="h-48 flex items-center justify-center text-slate-400 text-sm">Chưa có dữ liệu</div>
           )}
@@ -297,16 +307,17 @@ export default function DashboardPage() {
           {recData.length > 0 ? (
             <div className="flex items-center gap-6">
               <div className="w-44 h-44 shrink-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie data={recData} cx="50%" cy="50%" innerRadius={45} outerRadius={70} paddingAngle={3} dataKey="value">
-                      {recData.map((entry, idx) => (
-                        <Cell key={idx} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip formatter={(v) => [`${v} ứng viên`]} />
-                  </PieChart>
-                </ResponsiveContainer>
+                <Chart key={`donut-${isDark}`} type="donut" height={176} options={{
+                  chart: { type: 'donut', background: 'transparent', fontFamily: 'Inter, system-ui, sans-serif' },
+                  theme: { mode: isDark ? 'dark' : 'light' },
+                  labels: recData.map(d => d.name),
+                  colors: recData.map(d => d.color),
+                  stroke: { width: 2, colors: [isDark ? '#0f172a' : '#ffffff'] },
+                  plotOptions: { pie: { donut: { size: '62%', labels: { show: true, total: { show: true, label: 'Tổng', fontSize: '12px', fontWeight: 700, color: isDark ? '#94a3b8' : '#64748b', formatter: () => totalRec } } } } },
+                  dataLabels: { enabled: false },
+                  legend: { show: false },
+                  tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: v => `${v} ứng viên` } },
+                }} series={recData.map(d => d.value)} />
               </div>
               <div className="flex-1 space-y-2.5">
                 {recData.map((d, i) => (
@@ -376,28 +387,17 @@ export default function DashboardPage() {
               <p className="text-xs text-slate-500 mb-4">AI và HR cùng kết luận (bỏ qua MAYBE)</p>
               <div className="flex flex-col items-center">
                 <div className="w-44 h-44 relative">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={[
-                          { name: 'Đồng thuận', value: data.agreementSummary.totalAgreed, fill: '#10b981' },
-                          { name: 'Bất đồng', value: data.agreementSummary.aiOverPositive + data.agreementSummary.aiOverNegative, fill: '#ef4444' },
-                        ].filter(d => d.value > 0)}
-                        cx="50%" cy="50%" innerRadius={55} outerRadius={72}
-                        paddingAngle={3} dataKey="value" startAngle={90} endAngle={-270}
-                      >
-                        <Cell fill="#10b981" />
-                        <Cell fill="#ef4444" />
-                      </Pie>
-                      <Tooltip formatter={(v) => [`${v} ứng viên`]} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-3xl font-black text-slate-900 dark:text-white">{data.agreementSummary.agreementRate}%</span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Agreement</span>
-                  </div>
+                  <Chart key={`gauge-${isDark}`} type="radialBar" height={176} options={{
+                    chart: { type: 'radialBar', background: 'transparent', fontFamily: 'Inter, system-ui, sans-serif' },
+                    theme: { mode: isDark ? 'dark' : 'light' },
+                    plotOptions: { radialBar: { hollow: { size: '60%', background: 'transparent' }, track: { background: isDark ? '#1e293b' : '#f1f5f9', strokeWidth: '100%' }, dataLabels: { name: { show: true, fontSize: '10px', fontWeight: 700, color: isDark ? '#94a3b8' : '#94a3b8', offsetY: 14 }, value: { show: true, fontSize: '28px', fontWeight: 900, color: isDark ? '#f8fafc' : '#0f172a', offsetY: -16, formatter: v => `${Math.round(v)}%` } } } },
+                    colors: [data.agreementSummary.agreementRate >= 70 ? '#10b981' : data.agreementSummary.agreementRate >= 40 ? '#f59e0b' : '#ef4444'],
+                    fill: { type: 'gradient', gradient: { shade: 'dark', type: 'vertical', shadeIntensity: 0.15, stops: [0, 100] } },
+                    stroke: { lineCap: 'round' },
+                    labels: ['Agreement'],
+                  }} series={[data.agreementSummary.agreementRate]} />
                 </div>
-                <div className="flex gap-6 mt-4">
+                <div className="flex gap-6 mt-2">
                   <div className="flex items-center gap-1.5">
                     <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                     <span className="text-xs text-slate-600 dark:text-slate-400">Đồng thuận <b>{data.agreementSummary.totalAgreed}</b></span>
@@ -491,27 +491,20 @@ export default function DashboardPage() {
           {(data.agreementByJob || []).length > 0 && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm mb-6">
               <h4 className="text-base font-bold text-slate-900 dark:text-white mb-6">Tương thích theo Vị trí Tuyển dụng</h4>
-              <ResponsiveContainer width="100%" height={Math.max(200, data.agreementByJob.length * 48)}>
-                <BarChart data={data.agreementByJob.map(j => ({
-                  name: j.jobTitle?.length > 25 ? j.jobTitle.substring(0, 25) + '…' : j.jobTitle,
-                  'Tỉ lệ đồng thuận': j.agreementRate,
-                  total: j.totalDecided,
-                }))} layout="vertical" margin={{ left: 10, right: 40 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
-                  <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
-                  <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={170} />
-                  <Tooltip
-                    contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 13 }}
-                    formatter={(value, name, props) => [
-                      `${value}% (${props.payload.total} ứng viên)`,
-                      name
-                    ]}
-                  />
-                  <Bar dataKey="Tỉ lệ đồng thuận" radius={[0, 6, 6, 0]} fill="#8b5cf6"
-                    label={{ position: 'right', fontSize: 11, fontWeight: 700, formatter: (v) => `${v}%` }}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="w-full" style={{ height: Math.max(200, data.agreementByJob.length * 48) }}>
+                <Chart key={`hbar-${isDark}`} type="bar" height="100%" options={{
+                  chart: { type: 'bar', background: 'transparent', toolbar: { show: false }, fontFamily: 'Inter, system-ui, sans-serif' },
+                  theme: { mode: isDark ? 'dark' : 'light' },
+                  plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: '55%' } },
+                  colors: ['#8b5cf6'],
+                  fill: { type: 'gradient', gradient: { shade: 'light', type: 'horizontal', shadeIntensity: 0.2, opacityFrom: 1, opacityTo: 0.85 } },
+                  dataLabels: { enabled: true, style: { fontSize: '11px', fontWeight: 700 }, formatter: v => `${v}%`, offsetX: 5 },
+                  grid: { borderColor: isDark ? '#334155' : '#e2e8f0', strokeDashArray: 3, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } } },
+                  xaxis: { categories: data.agreementByJob.map(j => j.jobTitle?.length > 25 ? j.jobTitle.substring(0, 25) + '…' : j.jobTitle), max: 100, labels: { style: { fontSize: '11px', colors: isDark ? '#94a3b8' : '#64748b' }, formatter: v => `${v}%` } },
+                  yaxis: { labels: { style: { fontSize: '11px', colors: isDark ? '#94a3b8' : '#64748b' }, maxWidth: 170 } },
+                  tooltip: { theme: isDark ? 'dark' : 'light', y: { formatter: (v, { dataPointIndex }) => `${v}% (${data.agreementByJob[dataPointIndex]?.totalDecided || 0} ứng viên)` } },
+                }} series={[{ name: 'Tỉ lệ đồng thuận', data: data.agreementByJob.map(j => j.agreementRate) }]} />
+              </div>
             </div>
           )}
 
@@ -625,8 +618,10 @@ export default function DashboardPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 text-sm font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                      <span className="mr-1.5">{ACTION_ICONS[act.action] || '📋'}</span>
-                      {act.action}
+                      <div className="flex items-center gap-2">
+                        {ACTION_ICONS[act.action] || <MdCheckCircle className="text-slate-400" size={18} />}
+                        {act.action}
+                      </div>
                     </td>
                     <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{act.jobTitle}</td>
                     <td className="px-6 py-4 text-sm text-slate-500">{act.detail}</td>

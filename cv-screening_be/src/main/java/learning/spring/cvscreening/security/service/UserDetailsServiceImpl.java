@@ -1,6 +1,6 @@
 package learning.spring.cvscreening.security.service;
 
-import learning.spring.cvscreening.Repositories.UserRepository;
+import learning.spring.cvscreening.repository.UserRepository;
 import learning.spring.cvscreening.model.User;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
