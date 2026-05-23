@@ -134,7 +134,106 @@ public class DashboardService {
                 .collect(Collectors.toList());
         dto.setRecentActivities(activities);
 
+        // === AI-HR Agreement Analytics ===
+        buildAgreementAnalytics(dto);
+
         return dto;
+    }
+
+    private static final Set<String> AI_PASS_RECS = Set.of("STRONG_YES", "YES");
+    private static final Set<String> AI_FAIL_RECS = Set.of("NO", "STRONG_NO");
+
+    private void buildAgreementAnalytics(DashboardDTO dto) {
+        // 1. Agreement Matrix
+        List<Object[]> matrixRows = scoreResultRepository.findAgreementMatrix();
+
+        long aiPassHrPass = 0, aiPassHrFail = 0, aiFailHrPass = 0, aiFailHrFail = 0, aiUncertain = 0;
+
+        for (Object[] row : matrixRows) {
+            String recommendation = (String) row[0];
+            DecisionStatus hrStatus = (DecisionStatus) row[1];
+            long count = (Long) row[2];
+
+            if ("MAYBE".equals(recommendation)) {
+                aiUncertain += count;
+            } else if (AI_PASS_RECS.contains(recommendation)) {
+                if (hrStatus == DecisionStatus.PASSED) aiPassHrPass += count;
+                else if (hrStatus == DecisionStatus.FAILED) aiPassHrFail += count;
+            } else if (AI_FAIL_RECS.contains(recommendation)) {
+                if (hrStatus == DecisionStatus.PASSED) aiFailHrPass += count;
+                else if (hrStatus == DecisionStatus.FAILED) aiFailHrFail += count;
+            }
+        }
+
+        long totalAgreed = aiPassHrPass + aiFailHrFail;
+        long totalDisagreed = aiPassHrFail + aiFailHrPass;
+        long totalDecided = totalAgreed + totalDisagreed + aiUncertain;
+        long totalClearDecided = totalAgreed + totalDisagreed;
+        double agreementRate = totalClearDecided > 0
+                ? Math.round((double) totalAgreed / totalClearDecided * 1000.0) / 10.0
+                : 0.0;
+
+        DashboardDTO.AgreementSummary summary = new DashboardDTO.AgreementSummary(
+                totalDecided, totalAgreed, aiPassHrFail, aiFailHrPass, aiUncertain,
+                agreementRate, aiPassHrPass, aiPassHrFail, aiFailHrPass, aiFailHrFail
+        );
+        dto.setAgreementSummary(summary);
+
+        // 2. Agreement By Job
+        List<Object[]> jobRows = scoreResultRepository.findAgreementByJob();
+        Map<Long, DashboardDTO.AgreementByJob> jobMap = new LinkedHashMap<>();
+
+        for (Object[] row : jobRows) {
+            Long jobId = (Long) row[0];
+            String jobTitle = (String) row[1];
+            String recommendation = (String) row[2];
+            DecisionStatus hrStatus = (DecisionStatus) row[3];
+            long count = (Long) row[4];
+
+            DashboardDTO.AgreementByJob entry = jobMap.computeIfAbsent(jobId,
+                    k -> new DashboardDTO.AgreementByJob(jobId, jobTitle, 0, 0, 0.0));
+
+            if (!"MAYBE".equals(recommendation)) {
+                entry.setTotalDecided(entry.getTotalDecided() + count);
+
+                boolean isAgreed = (AI_PASS_RECS.contains(recommendation) && hrStatus == DecisionStatus.PASSED)
+                        || (AI_FAIL_RECS.contains(recommendation) && hrStatus == DecisionStatus.FAILED);
+                if (isAgreed) {
+                    entry.setTotalAgreed(entry.getTotalAgreed() + count);
+                }
+            }
+        }
+
+        List<DashboardDTO.AgreementByJob> agreementByJob = jobMap.values().stream()
+                .peek(entry -> {
+                    if (entry.getTotalDecided() > 0) {
+                        entry.setAgreementRate(
+                                Math.round((double) entry.getTotalAgreed() / entry.getTotalDecided() * 1000.0) / 10.0
+                        );
+                    }
+                })
+                .sorted((a, b) -> Long.compare(b.getTotalDecided(), a.getTotalDecided()))
+                .limit(8)
+                .collect(Collectors.toList());
+        dto.setAgreementByJob(agreementByJob);
+
+        // 3. Disagreement Log (with HR notes)
+        List<Object[]> logRows = scoreResultRepository.findDisagreementLog();
+        List<DashboardDTO.DisagreementEntry> disagreementLog = logRows.stream()
+                .limit(10)
+                .map(row -> new DashboardDTO.DisagreementEntry(
+                        (Long) row[0],                          // candidateId
+                        (String) row[1],                        // displayName
+                        (String) row[2],                        // email
+                        (String) row[3],                        // aiRecommendation
+                        row[4] != null ? row[4].toString() : "",// hrDecision
+                        row[5] instanceof Number ? ((Number) row[5]).doubleValue() : null, // totalScore
+                        (String) row[6],                        // jobTitle
+                        (String) row[7],                        // hrNote
+                        row[8] != null ? row[8].toString() : "" // decidedAt
+                ))
+                .collect(Collectors.toList());
+        dto.setDisagreementLog(disagreementLog);
     }
 
     private List<DailyCount> toDailyCounts(List<Object[]> rows) {

@@ -3,7 +3,8 @@ import { useForm } from 'react-hook-form'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
-import { MdEmail, MdLock, MdRocketLaunch } from 'react-icons/md'
+import { MdEmail, MdLock } from 'react-icons/md'
+import logoImg from '../assets/logo.png'
 import { loginThunk } from '../app/slices/authSlice'
 import { Link } from 'react-router-dom'
 
@@ -41,19 +42,19 @@ export default function LoginPage() {
         <div className="relative z-10">
           <div className="flex items-center gap-3 mb-16">
             <div className="bg-white/20 p-2 rounded-xl backdrop-blur-sm">
-              <MdRocketLaunch size={32} />
+              <img src={logoImg} alt="RecruitAI Logo" className="w-10 h-10 object-contain" />
             </div>
-            <h1 className="text-2xl font-black tracking-tight">ATS AI</h1>
+            <h1 className="text-2xl font-black tracking-tight">RecruitAI</h1>
           </div>
 
           <div className="max-w-md">
             <h2 className="text-5xl font-black mb-6 leading-tight">
-              Recruit smarter,<br />not harder.
+              Tuyển dụng thông minh,<br />không cần vất vả.
             </h2>
             <p className="text-blue-100 text-lg leading-relaxed">
-              Experience the next generation of applicant tracking. Our AI-powered
-              platform analyzes, scores, and ranks candidates in seconds, freeing you
-              to focus on building great teams.
+              Trải nghiệm nền tảng sàng lọc ứng viên thế hệ mới. Hệ thống AI
+              phân tích, chấm điểm và xếp hạng hồ sơ chỉ trong vài giây, giúp bạn
+              tập trung vào việc xây dựng đội ngũ xuất sắc.
             </p>
           </div>
         </div>
@@ -61,11 +62,11 @@ export default function LoginPage() {
         <div className="relative z-10 flex gap-4">
           <div className="bg-white/10 p-6 rounded-2xl backdrop-blur-sm border border-white/20 w-48">
             <h3 className="text-3xl font-black mb-1">98%</h3>
-            <p className="text-blue-200 text-sm font-medium">Accuracy Rate</p>
+            <p className="text-blue-200 text-sm font-medium">Độ chính xác</p>
           </div>
           <div className="bg-white/10 p-6 rounded-2xl backdrop-blur-sm border border-white/20 w-48">
             <h3 className="text-3xl font-black mb-1">10x</h3>
-            <p className="text-blue-200 text-sm font-medium">Faster Screening</p>
+            <p className="text-blue-200 text-sm font-medium">Sàng lọc nhanh hơn</p>
           </div>
         </div>
       </div>
@@ -74,19 +75,19 @@ export default function LoginPage() {
       <div className="flex-1 flex flex-col justify-center items-center p-8 bg-white relative">
         <div className="w-full max-w-sm">
           <div className="text-center mb-10">
-            <h2 className="text-3xl font-black mb-2">Welcome Back</h2>
+            <h2 className="text-3xl font-black mb-2">Chào mừng trở lại</h2>
             <p className="text-slate-500 text-sm font-medium">
-              Sign in to your ATS AI account to continue
+              Đăng nhập vào tài khoản RecruitAI để tiếp tục
             </p>
           </div>
 
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Email Address</label>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Địa chỉ Email</label>
               <div className="relative">
                 <MdEmail size={20} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
-                  {...register('email', { required: 'Email is required' })}
+                  {...register('email', { required: 'Vui lòng nhập email' })}
                   className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#137fec] focus:border-[#137fec] transition-all text-sm font-medium outline-none"
                   placeholder="admin@demo.com"
                 />
@@ -96,14 +97,14 @@ export default function LoginPage() {
 
             <div>
               <div className="flex items-center justify-between mb-2">
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Password</label>
-                <Link to="/forgot-password" className="text-xs font-bold text-[#137fec] hover:underline">Forgot?</Link>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">Mật khẩu</label>
+                <Link to="/forgot-password" className="text-xs font-bold text-[#137fec] hover:underline">Quên?</Link>
               </div>
               <div className="relative">
                 <MdLock size={20} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="password"
-                  {...register('password', { required: 'Password is required' })}
+                  {...register('password', { required: 'Vui lòng nhập mật khẩu' })}
                   className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#137fec] focus:border-[#137fec] transition-all text-sm font-medium outline-none"
                   placeholder="••••••••"
                 />
@@ -121,12 +122,12 @@ export default function LoginPage() {
               disabled={loading}
               className="w-full bg-[#137fec] text-white font-bold py-3 px-4 rounded-xl hover:bg-blue-600 focus:ring-4 focus:ring-blue-100 transition-all shadow-lg shadow-blue-500/30 flex justify-center mt-6 disabled:opacity-50"
             >
-              {loading ? 'Signing in...' : 'Sign In'}
+              {loading ? 'Đang đăng nhập...' : 'Đăng Nhập'}
             </button>
           </form>
 
           <p className="mt-8 text-center text-sm text-slate-600 font-medium">
-            Don't have an account? <a href="#" className="text-[#137fec] font-bold hover:underline">Request Access</a>
+            Chưa có tài khoản? <a href="#" className="text-[#137fec] font-bold hover:underline">Yêu cầu truy cập</a>
           </p>
         </div>
       </div>

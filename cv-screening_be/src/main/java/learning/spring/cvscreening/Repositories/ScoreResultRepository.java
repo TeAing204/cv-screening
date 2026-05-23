@@ -43,4 +43,47 @@ public interface ScoreResultRepository extends JpaRepository<ScoreResult, Long> 
                 ORDER BY bucket
             """)
     List<Object[]> findScoreDistribution();
+
+    // === AI-HR Agreement Analytics ===
+
+    @Query("""
+                SELECT sr.recommendation, c.status, COUNT(c)
+                FROM ScoreResult sr
+                JOIN sr.candidate c
+                WHERE c.isDeleted = false
+                  AND c.status <> learning.spring.cvscreening.model.DecisionStatus.TO_REVIEW
+                  AND sr.recommendation IS NOT NULL
+                GROUP BY sr.recommendation, c.status
+            """)
+    List<Object[]> findAgreementMatrix();
+
+    @Query("""
+                SELECT sr.job.jobId, sr.job.title, sr.recommendation, c.status, COUNT(c)
+                FROM ScoreResult sr
+                JOIN sr.candidate c
+                WHERE c.isDeleted = false
+                  AND c.status <> learning.spring.cvscreening.model.DecisionStatus.TO_REVIEW
+                  AND sr.recommendation IS NOT NULL
+                GROUP BY sr.job.jobId, sr.job.title, sr.recommendation, c.status
+            """)
+    List<Object[]> findAgreementByJob();
+
+    @Query("""
+                SELECT c.candidateId, c.displayName, c.email, sr.recommendation,
+                       c.status, sr.totalScore, sr.job.title, d.note, d.decidedAt
+                FROM ScoreResult sr
+                JOIN sr.candidate c
+                JOIN Decision d ON d.candidate = c
+                WHERE c.isDeleted = false
+                  AND c.status <> learning.spring.cvscreening.model.DecisionStatus.TO_REVIEW
+                  AND sr.recommendation IS NOT NULL
+                  AND (
+                    (sr.recommendation IN ('STRONG_YES', 'YES') AND c.status = learning.spring.cvscreening.model.DecisionStatus.FAILED)
+                    OR
+                    (sr.recommendation IN ('NO', 'STRONG_NO') AND c.status = learning.spring.cvscreening.model.DecisionStatus.PASSED)
+                  )
+                  AND d.decidedAt = (SELECT MAX(d2.decidedAt) FROM Decision d2 WHERE d2.candidate = c)
+                ORDER BY d.decidedAt DESC
+            """)
+    List<Object[]> findDisagreementLog();
 }

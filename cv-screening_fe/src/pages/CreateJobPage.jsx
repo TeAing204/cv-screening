@@ -56,8 +56,8 @@ export default function CreateJobPage() {
     setLoading(true)
     try {
       const criteriaJson = JSON.stringify({
-        requiredSkills, // These are now parsed from state variable requiredSkills 
-        niceToHaveSkills, // These are now parsed from state variable niceToHaveSkills
+        requiredSkills,
+        niceToHaveSkills,
         minYearsExperience: parseFloat(data.minYearsExperience) || 0,
         preferredEducation: data.preferredEducation || 'None',
         jobField: data.jobField || data.title,
@@ -78,10 +78,10 @@ export default function CreateJobPage() {
       }
 
       const res = await jobApi.createJob(payload)
-      toast.success('Job created successfully!')
+      toast.success('Tạo vị trí tuyển dụng thành công!')
       navigate(`/jobs/${res.data.jobId}`)
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to create job')
+      toast.error(err.response?.data?.message || 'Tạo vị trí tuyển dụng thất bại')
     } finally {
       setLoading(false)
     }
@@ -94,10 +94,10 @@ export default function CreateJobPage() {
       {/* Header */}
       <div className="mb-8">
         <button onClick={() => navigate('/')} className="flex items-center gap-2 text-[#137fec] mb-4 hover:underline font-semibold text-sm">
-          <MdArrowBack /> Back to Jobs
+          <MdArrowBack /> Quay lại danh sách
         </button>
-        <h1 className="text-3xl font-black tracking-tight mb-2 text-slate-900 dark:text-white">Create New Position</h1>
-        <p className="text-slate-500 dark:text-slate-400 font-medium">Set up a new pipeline and configure screening criteria.</p>
+        <h1 className="text-3xl font-black tracking-tight mb-2 text-slate-900 dark:text-white">Tạo vị trí tuyển dụng mới</h1>
+        <p className="text-slate-500 dark:text-slate-400 font-medium">Thiết lập pipeline mới và cấu hình tiêu chí sàng lọc ứng viên.</p>
       </div>
 
       <div className="flex flex-col lg:flex-row gap-8">
@@ -109,19 +109,19 @@ export default function CreateJobPage() {
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 md:p-8 shadow-sm">
               <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
                 <div className="bg-[#137fec]/10 p-2 rounded-lg text-[#137fec]"><MdWork size={22} /></div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Core Information</h2>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Thông tin cơ bản</h2>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div className="md:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Job Title <span className="text-red-500">*</span></label>
-                  <input {...register('title', { required: 'Job title is required' })}
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Tên vị trí <span className="text-red-500">*</span></label>
+                  <input {...register('title', { required: 'Vui lòng nhập tên vị trí' })}
                     className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#137fec] outline-none transition-all dark:text-white"
-                    placeholder="e.g. Backend Developer" />
+                    placeholder="VD: Backend Developer" />
                   {errors.title && <p className="text-red-500 text-xs mt-1">{errors.title.message}</p>}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Department</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Phòng ban</label>
                   <div className="relative">
                     <MdBusiness className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
                     <select {...register('department')} className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#137fec] outline-none appearance-none font-medium dark:text-white">
@@ -137,7 +137,7 @@ export default function CreateJobPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Target Quota</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Chỉ tiêu tuyển dụng</label>
                   <input type="number" min="1" defaultValue={1} {...register('targetQuota')}
                     className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#137fec] outline-none dark:text-white" />
                 </div>
@@ -148,12 +148,12 @@ export default function CreateJobPage() {
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 md:p-8 shadow-sm">
               <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
                 <div className="bg-[#137fec]/10 p-2 rounded-lg text-[#137fec]"><MdDescription size={22} /></div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Job Description</h2>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">Mô tả công việc</h2>
               </div>
-              <textarea {...register('jobDescription', { required: 'Description is required' })}
+              <textarea {...register('jobDescription', { required: 'Vui lòng nhập mô tả công việc' })}
                 rows={7}
                 className="w-full p-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#137fec] outline-none resize-none dark:text-white"
-                placeholder="Paste the full job description here..." />
+                placeholder="Dán toàn bộ mô tả công việc vào đây..." />
               {errors.jobDescription && <p className="text-red-500 text-xs mt-1">{errors.jobDescription.message}</p>}
             </div>
 
@@ -162,7 +162,7 @@ export default function CreateJobPage() {
               <div className="flex items-center gap-3 mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
                 <div className="bg-purple-500/10 p-2 rounded-lg text-purple-500"><MdPsychology size={22} /></div>
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">Screening Criteria</h2>
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">Tiêu chí sàng lọc</h2>
                   <p className="text-xs text-slate-500 mt-0.5">Các tiêu chí này quyết định cách hệ thống đánh giá và phân loại CV</p>
                 </div>
               </div>
@@ -170,15 +170,15 @@ export default function CreateJobPage() {
               <div className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Job Field / Chuyên ngành</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Lĩnh vực / Chuyên ngành</label>
                     <input {...register('jobField')}
                       className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#137fec] outline-none dark:text-white"
-                      placeholder="e.g. Backend Developer, UX Designer" />
+                      placeholder="VD: Backend Developer, UX Designer" />
                     <p className="text-xs text-slate-400 mt-1">Lĩnh vực, ngành nghề chính</p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Min. Years of Experience</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Số năm kinh nghiệm tối thiểu</label>
                     <input type="number" min="0" step="0.5" defaultValue={0} {...register('minYearsExperience')}
                       className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#137fec] outline-none dark:text-white" />
                   </div>
@@ -186,51 +186,51 @@ export default function CreateJobPage() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-                    Required Skills <span className="text-red-500">*</span>
+                    Kỹ năng bắt buộc <span className="text-red-500">*</span>
                     <span className="ml-2 text-slate-400 normal-case font-normal">Mỗi dòng 1 yêu cầu. Có thể copy-paste trực tiếp từ JD.</span>
                   </label>
-                  <textarea {...register('requiredSkillsText', { required: 'Required skills are required' })}
+                  <textarea {...register('requiredSkillsText', { required: 'Vui lòng nhập ít nhất một kỹ năng bắt buộc' })}
                     rows={5}
                     className="w-full p-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#137fec] outline-none resize-y dark:text-white"
-                    placeholder="e.g.&#10;- Có kinh nghiệm 2 năm Java&#10;- Sử dụng thành thạo Spring Boot&#10;- Biết làm việc với MySQL..." />
+                    placeholder="VD:&#10;- Có kinh nghiệm 2 năm Java&#10;- Sử dụng thành thạo Spring Boot&#10;- Biết làm việc với MySQL..." />
                     {errors.requiredSkillsText && <p className="text-red-500 text-xs mt-1">{errors.requiredSkillsText.message}</p>}
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">
-                    Nice-to-Have Skills
+                    Kỹ năng cộng thêm
                     <span className="ml-2 text-slate-400 normal-case font-normal">Bonus điểm, không bắt buộc (mỗi dòng 1 yêu cầu)</span>
                   </label>
                   <textarea {...register('niceToHaveSkillsText')}
                     rows={4}
                     className="w-full p-4 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#137fec] outline-none resize-y dark:text-white"
-                    placeholder="e.g.&#10;- Có kiến thức về Docker&#10;- Đã từng làm việc với Redis, Kafka..." />
+                    placeholder="VD:&#10;- Có kiến thức về Docker&#10;- Đã từng làm việc với Redis, Kafka..." />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Min. Education Level</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Trình độ học vấn tối thiểu</label>
                   <select {...register('preferredEducation')} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-[#137fec] outline-none dark:text-white appearance-none">
-                    <option value="None">No requirement</option>
-                    <option value="Diploma">Diploma (Cao đẳng)</option>
-                    <option value="Bachelor">Bachelor (Đại học)</option>
-                    <option value="Master">Master (Thạc sĩ)</option>
-                    <option value="PhD">PhD (Tiến sĩ)</option>
+                    <option value="None">Không yêu cầu</option>
+                    <option value="Diploma">Cao đẳng</option>
+                    <option value="Bachelor">Đại học</option>
+                    <option value="Master">Thạc sĩ</option>
+                    <option value="PhD">Tiến sĩ</option>
                   </select>
                 </div>
 
                 {/* Scoring Weights */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-3">
-                    Scoring Weights
+                    Trọng số chấm điểm
                     <span className={`ml-2 text-xs font-bold ${weightTotal === 100 ? 'text-emerald-500' : 'text-red-500'}`}>
-                      (Total: {weightTotal}% {weightTotal !== 100 && '≠ 100!'})
+                      (Tổng: {weightTotal}% {weightTotal !== 100 && '≠ 100!'})
                     </span>
                   </label>
                   <div className="space-y-4">
                     {[
-                      { key: 'skills', label: 'Skills Match', color: 'bg-[#137fec]' },
-                      { key: 'experience', label: 'Experience', color: 'bg-purple-500' },
-                      { key: 'education', label: 'Education', color: 'bg-emerald-500' },
+                      { key: 'skills', label: 'Kỹ năng', color: 'bg-[#137fec]' },
+                      { key: 'experience', label: 'Kinh nghiệm', color: 'bg-purple-500' },
+                      { key: 'education', label: 'Học vấn', color: 'bg-emerald-500' },
                     ].map(({ key, label, color }) => (
                       <div key={key}>
                         <div className="flex justify-between items-center mb-1">
@@ -258,11 +258,11 @@ export default function CreateJobPage() {
             {/* Actions */}
             <div className="flex items-center justify-end gap-4 pb-8">
               <button type="button" onClick={() => navigate(-1)} className="px-6 py-3 font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors">
-                Cancel
+                Hủy
               </button>
               <button type="submit" disabled={loading || weightTotal !== 100}
                 className="px-8 py-3 bg-[#137fec] text-white font-bold rounded-xl shadow-lg shadow-blue-500/30 hover:bg-blue-600 hover:-translate-y-0.5 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
-                {loading ? 'Creating...' : <><MdAdd size={20} /> Launch Pipeline</>}
+                {loading ? 'Đang tạo...' : <><MdAdd size={20} /> Khởi tạo Pipeline</>}
               </button>
             </div>
           </form>
@@ -270,33 +270,33 @@ export default function CreateJobPage() {
 
         {/* Right Sidebar - Preview */}
         <div className="lg:w-[320px] shrink-0">
-          <div className="bg-slate-900 text-white rounded-2xl p-6 shadow-xl sticky top-24">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-2xl p-6 shadow-sm sticky top-24">
             <div className="flex items-center gap-3 mb-6">
-              <div className="bg-purple-500/20 p-2 rounded-lg"><MdPsychology size={22} className="text-purple-400" /></div>
-              <h2 className="text-base font-bold">Criteria Preview</h2>
+              <div className="bg-purple-50 dark:bg-purple-500/20 p-2 rounded-lg"><MdPsychology size={22} className="text-purple-500 dark:text-purple-400" /></div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Xem trước tiêu chí</h2>
             </div>
 
             <div className="space-y-4 text-sm">
               <div>
-                <p className="text-slate-400 text-xs uppercase tracking-wider mb-2">Required Skills ({requiredSkills.length})</p>
+                <p className="text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider mb-2">Kỹ năng bắt buộc ({requiredSkills.length})</p>
                 {requiredSkills.length > 0 ? (
                   <div className="flex flex-col gap-1.5">
                     {requiredSkills.map((s, i) => (
-                      <div key={i} className="px-2.5 py-1.5 bg-[#137fec]/10 border border-[#137fec]/20 text-blue-300 text-xs rounded-lg flex items-start gap-2">
-                        <span className="text-[#137fec] font-bold mt-0.5">•</span>
+                      <div key={i} className="px-2.5 py-1.5 bg-primary/10 border border-primary/20 text-primary dark:text-blue-300 text-xs rounded-lg flex items-start gap-2">
+                        <span className="text-primary font-bold mt-0.5">•</span>
                         <span className="flex-1 leading-relaxed">{s}</span>
                       </div>
                     ))}
                   </div>
-                ) : <p className="text-slate-600 italic">No skills added yet</p>}
+                ) : <p className="text-slate-400 dark:text-slate-600 italic">Chưa có kỹ năng nào</p>}
               </div>
 
               {niceToHaveSkills.length > 0 && (
                 <div>
-                  <p className="text-slate-400 text-xs uppercase tracking-wider mb-2">Nice-to-Have ({niceToHaveSkills.length})</p>
+                  <p className="text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider mb-2">Kỹ năng cộng thêm ({niceToHaveSkills.length})</p>
                   <div className="flex flex-col gap-1.5">
                     {niceToHaveSkills.map((s, i) => (
-                      <div key={i} className="px-2.5 py-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs rounded-lg flex items-start gap-2">
+                      <div key={i} className="px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300 text-xs rounded-lg flex items-start gap-2">
                         <span className="text-emerald-500 font-bold mt-0.5">+</span>
                         <span className="flex-1 leading-relaxed">{s}</span>
                       </div>
@@ -305,24 +305,24 @@ export default function CreateJobPage() {
                 </div>
               )}
 
-              <div className="border-t border-slate-700 pt-4">
-                <p className="text-slate-400 text-xs uppercase tracking-wider mb-3">Score Weights</p>
+              <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
+                <p className="text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider mb-3">Trọng số điểm</p>
                 {[
-                  { label: 'Skills', val: weights.skills, color: 'bg-blue-500' },
-                  { label: 'Experience', val: weights.experience, color: 'bg-purple-500' },
-                  { label: 'Education', val: weights.education, color: 'bg-emerald-500' },
+                  { label: 'Kỹ năng', val: weights.skills, color: 'bg-primary' },
+                  { label: 'Kinh nghiệm', val: weights.experience, color: 'bg-purple-500' },
+                  { label: 'Học vấn', val: weights.education, color: 'bg-emerald-500' },
                 ].map(({ label, val, color }) => (
                   <div key={label} className="flex items-center gap-2 mb-2">
                     <div className={`w-2 h-2 rounded-full ${color}`} />
-                    <span className="text-slate-300 flex-1">{label}</span>
-                    <span className="font-bold">{val}%</span>
+                    <span className="text-slate-600 dark:text-slate-300 flex-1">{label}</span>
+                    <span className="font-bold text-slate-900 dark:text-white">{val}%</span>
                   </div>
                 ))}
               </div>
 
-              <div className="bg-white/5 rounded-xl p-3 border border-white/10">
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  💡 Hệ thống sẽ dựa vào những cấu hình này để tính điểm đánh giá mức độ phù hợp của CV.
+              <div className="bg-slate-50 dark:bg-white/5 rounded-xl p-3 border border-slate-200 dark:border-white/10">
+                <p className="text-xs text-slate-500 dark:text-slate-300 leading-relaxed">
+                  Hệ thống sẽ dựa vào những cấu hình này để tính điểm đánh giá mức độ phù hợp của CV.
                 </p>
               </div>
             </div>

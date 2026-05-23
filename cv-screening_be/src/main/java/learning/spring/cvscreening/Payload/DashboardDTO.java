@@ -46,6 +46,11 @@ public class DashboardDTO {
     // Recent activities
     private List<RecentActivity> recentActivities;
 
+    // AI-HR Agreement Analytics
+    private AgreementSummary agreementSummary;
+    private List<AgreementByJob> agreementByJob;
+    private List<DisagreementEntry> disagreementLog;
+
     // --- Inner DTOs ---
 
     @Data
@@ -82,5 +87,48 @@ public class DashboardDTO {
         private String action;
         private String jobTitle;
         private String detail;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AgreementSummary {
+        private long totalDecided;
+        private long totalAgreed;
+        private long aiOverPositive;   // AI said PASS, HR said FAIL
+        private long aiOverNegative;   // AI said FAIL, HR said PASS
+        private long aiUncertain;      // AI said MAYBE
+        private double agreementRate;
+        // Confusion matrix
+        private long aiPassHrPass;
+        private long aiPassHrFail;
+        private long aiFailHrPass;
+        private long aiFailHrFail;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class AgreementByJob {
+        private Long jobId;
+        private String jobTitle;
+        private long totalDecided;
+        private long totalAgreed;
+        private double agreementRate;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class DisagreementEntry {
+        private Long candidateId;
+        private String displayName;
+        private String email;
+        private String aiRecommendation;
+        private String hrDecision;
+        private Double totalScore;
+        private String jobTitle;
+        private String hrNote;
+        private String decidedAt;
     }
 }

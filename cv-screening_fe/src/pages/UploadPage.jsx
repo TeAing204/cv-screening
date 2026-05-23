@@ -167,7 +167,7 @@ export default function UploadPage() {
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex-1 max-h-[600px] flex flex-col">
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                Upload Queue
+                Danh sách
                 <span className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs px-2 py-0.5 rounded-full font-bold">
                   {files.length}
                 </span>
@@ -199,7 +199,7 @@ export default function UploadPage() {
               {files.length === 0 ? (
                 <div className="h-full flex items-center justify-center flex-col text-slate-400">
                   <MdDescription size={48} className="mb-2 opacity-20" />
-                  <p className="text-sm font-medium">Queue is empty</p>
+                  <p className="text-sm font-medium">Chưa có tệp nào trong danh sách</p>
                 </div>
               ) : (
                 files.map((file, idx) => (

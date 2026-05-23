@@ -61,6 +61,15 @@ public interface CandidateRepository extends JpaRepository<Candidate, Long> {
     long countByStatusAndIsDeletedFalse(DecisionStatus status);
 
     @Query("""
+        SELECT c FROM Candidate c
+        WHERE c.isDeleted = false
+          AND (LOWER(c.displayName) LIKE LOWER(CONCAT('%', :q, '%'))
+               OR LOWER(c.email) LIKE LOWER(CONCAT('%', :q, '%')))
+        ORDER BY c.createdAt DESC
+    """)
+    List<Candidate> searchByKeyword(@Param("q") String keyword);
+
+    @Query("""
                 SELECT CAST(c.createdAt AS date) AS day, COUNT(c) AS cnt
                 FROM Candidate c
                 WHERE c.isDeleted = false AND c.createdAt >= :since

@@ -1,0 +1,31 @@
+package learning.spring.cvscreening.Controller;
+
+import learning.spring.cvscreening.Payload.GlobalSearchDTO;
+import learning.spring.cvscreening.Service.SearchService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api")
+@PreAuthorize("hasRole('ADMIN') or hasRole('HR')")
+public class SearchController {
+
+    @Autowired
+    private SearchService searchService;
+
+    @GetMapping("/search")
+    public ResponseEntity<GlobalSearchDTO> globalSearch(
+            @RequestParam String q,
+            @RequestParam(defaultValue = "5") int limit) {
+
+        if (q == null || q.trim().length() < 2) {
+            return new ResponseEntity<>(new GlobalSearchDTO(), HttpStatus.OK);
+        }
+
+        GlobalSearchDTO result = searchService.globalSearch(q.trim(), limit);
+        return new ResponseEntity<>(result, HttpStatus.OK);
+    }
+}

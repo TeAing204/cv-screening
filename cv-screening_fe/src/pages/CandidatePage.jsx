@@ -230,7 +230,7 @@ export default function CandidatePage() {
               disabled={candidate.status === 'FAILED' || isUpdating}
               className="flex-1 h-11 bg-white dark:bg-slate-900 border border-red-200 dark:border-red-900/50 hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 dark:text-red-400 font-bold rounded-xl transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <MdClose size={20} /> Reject
+              <MdClose size={20} /> Từ chối
             </button>
             <button
               onClick={() => handleDecision('PASSED')}
@@ -241,7 +241,7 @@ export default function CandidatePage() {
                   : 'bg-[#137fec] hover:bg-blue-600 text-white'
               }`}
             >
-              <MdCheck size={20} /> {candidate.job?.status === 'CLOSED' ? 'Job Closed' : 'Accept & Proceed'}
+              <MdCheck size={20} /> {candidate.job?.status === 'CLOSED' ? 'Đóng' : 'Chấp nhận'}
             </button>
           </div>
         </section>

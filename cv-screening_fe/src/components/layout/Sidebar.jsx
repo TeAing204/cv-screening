@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
-import { MdRocketLaunch, MdDashboard, MdWork, MdGroup, MdBarChart, MdSettings, MdHelpOutline, MdPersonAdd, MdLogout, MdDelete, MdAccountCircle, MdSupervisedUserCircle } from 'react-icons/md'
+import { MdDashboard, MdWork, MdGroup, MdBarChart, MdSettings, MdHelpOutline, MdPersonAdd, MdLogout, MdDelete, MdAccountCircle, MdSupervisedUserCircle } from 'react-icons/md'
+import logoImg from '../../assets/logo.png'
 import { logoutThunk } from '../../app/slices/authSlice'
 import toast from 'react-hot-toast'
 import { useState } from 'react'
@@ -41,8 +42,8 @@ export default function Sidebar({ isCollapsed, isMobileOpen, setIsMobileOpen }) 
     <aside className={`fixed inset-y-0 left-0 z-50 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col transition-all duration-300 transform ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0 ${isCollapsed ? 'lg:w-[80px]' : 'lg:w-64'} w-64`}>
       {/* Logo */}
       <div className={`p-6 flex items-center ${isCollapsed ? 'justify-center px-0' : 'gap-3 whitespace-nowrap overflow-hidden'}`}>
-        <div className="bg-[#137fec] p-2 rounded-lg text-white shrink-0">
-          <MdRocketLaunch size={20} />
+        <div className="shrink-0">
+          <img src={logoImg} alt="RecruitAI Logo" className="w-9 h-9 rounded-lg object-contain" />
         </div>
         {!isCollapsed && (
           <div className="flex flex-col">

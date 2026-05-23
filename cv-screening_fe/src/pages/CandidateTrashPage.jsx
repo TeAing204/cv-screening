@@ -22,7 +22,7 @@ export default function CandidateTrashPage() {
   
   const [selectedIds, setSelectedIds] = useState([])
 
-  // Custom Dialog state
+  // State Dialog
   const [isRestoreDialogOpen, setIsRestoreDialogOpen] = useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -50,7 +50,7 @@ export default function CandidateTrashPage() {
       setCandidates(res.data.content)
       setTotalPages(res.data.totalPages)
       setTotalElements(res.data.totalElements)
-      setSelectedIds([]) // reset after fetch
+      setSelectedIds([]) // reset sau khi tải lại dữ liệu
     } catch (err) {
       console.error(err)
     }
@@ -88,7 +88,7 @@ export default function CandidateTrashPage() {
       fetchTrash()
     } catch (error) {
       console.error(error)
-      toast.error('Lỗi khi khôi phục ứng viên')
+      toast.error('Có lỗi xảy ra khi khôi phục ứng viên')
     } finally {
       setIsProcessing(false)
       setIsRestoreDialogOpen(false)
@@ -103,7 +103,7 @@ export default function CandidateTrashPage() {
       fetchTrash()
     } catch (error) {
       console.error(error)
-      toast.error('Lỗi khi xóa ứng viên')
+      toast.error('Có lỗi xảy ra khi xóa ứng viên')
     } finally {
       setIsProcessing(false)
       setIsDeleteDialogOpen(false)
@@ -113,19 +113,31 @@ export default function CandidateTrashPage() {
   return (
     <div className="p-8 max-w-7xl mx-auto w-full">
       <Toaster position="top-right" />
+
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 mb-8">
         <div>
-          <Link to={`/jobs/${id}/results`} className="flex items-center gap-2 text-[#137fec] mb-1 hover:underline text-sm font-semibold">
-            <MdArrowBack /> Back to Results
+          <Link 
+            to={`/jobs/${id}/results`} 
+            className="flex items-center gap-2 text-[#137fec] mb-1 hover:underline text-sm font-semibold"
+          >
+            <MdArrowBack /> Quay lại danh sách kết quả
           </Link>
+
           <h1 className="text-3xl font-black tracking-tight mb-2 text-slate-900 dark:text-white flex items-center gap-2">
-            Candidates Trash Bin
+            Thùng rác ứng viên
           </h1>
+
           <div className="flex flex-wrap items-center gap-4 text-sm text-slate-500 dark:text-slate-400">
-            <span className="font-medium text-[#137fec]">{job?.title}</span>
+            <span className="font-medium text-[#137fec]">
+              {job?.title}
+            </span>
+
             <span>•</span>
-            <span className="font-medium">{totalElements} Candidates in Trash</span>
+
+            <span className="font-medium">
+              {totalElements} ứng viên trong thùng rác
+            </span>
           </div>
         </div>
 
@@ -133,16 +145,27 @@ export default function CandidateTrashPage() {
           <button 
             onClick={handleRestoreClick}
             disabled={selectedIds.length === 0}
-            className={`flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-lg text-sm font-bold shadow-sm transition-all ${selectedIds.length === 0 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-emerald-100'}`}
+            className={`flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-600 border border-emerald-200 rounded-lg text-sm font-bold shadow-sm transition-all ${
+              selectedIds.length === 0
+                ? 'opacity-50 cursor-not-allowed'
+                : 'hover:bg-emerald-100'
+            }`}
           >
-            <MdRestore size={20} /> Restore ({selectedIds.length})
+            <MdRestore size={20} />
+            Khôi phục ({selectedIds.length})
           </button>
+
           <button 
             onClick={handleDeleteClick}
             disabled={selectedIds.length === 0}
-            className={`flex items-center gap-2 px-4 py-2 bg-rose-500 text-white rounded-lg text-sm font-bold shadow-md shadow-rose-500/20 transition-all ${selectedIds.length === 0 ? 'opacity-50 cursor-not-allowed' : 'hover:bg-rose-600'}`}
+            className={`flex items-center gap-2 px-4 py-2 bg-rose-500 text-white rounded-lg text-sm font-bold shadow-md shadow-rose-500/20 transition-all ${
+              selectedIds.length === 0
+                ? 'opacity-50 cursor-not-allowed'
+                : 'hover:bg-rose-600'
+            }`}
           >
-            <MdDeleteForever size={20} /> Delete Forever ({selectedIds.length})
+            <MdDeleteForever size={20} />
+            Xóa vĩnh viễn ({selectedIds.length})
           </button>
         </div>
       </div>
@@ -157,24 +180,53 @@ export default function CandidateTrashPage() {
                   <input 
                     type="checkbox" 
                     onChange={handleSelectAll}
-                    checked={candidates.length > 0 && selectedIds.length === candidates.length}
+                    checked={
+                      candidates.length > 0 &&
+                      selectedIds.length === candidates.length
+                    }
                     className="rounded border-slate-300 text-[#137fec] focus:ring-[#137fec]" 
                   />
                 </th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Candidate Name</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Status</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">Deleted At</th>
+
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  Ứng viên
+                </th>
+
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                  Trạng thái
+                </th>
+
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider text-right">
+                  Thời gian xóa
+                </th>
               </tr>
             </thead>
+
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {candidates.length === 0 ? (
                 <tr>
-                  <td colSpan="4" className="px-6 py-12 text-center text-slate-500 font-medium">Trash is empty.</td>
+                  <td 
+                    colSpan="4" 
+                    className="px-6 py-12 text-center text-slate-500 font-medium"
+                  >
+                    Thùng rác hiện đang trống.
+                  </td>
                 </tr>
               ) : (
                 candidates.map((c) => (
-                  <tr key={c.candidateId} className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors group cursor-pointer ${selectedIds.includes(c.candidateId) ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''}`} onClick={() => handleSelectOne(c.candidateId)}>
-                    <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
+                  <tr
+                    key={c.candidateId}
+                    className={`hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors group cursor-pointer ${
+                      selectedIds.includes(c.candidateId)
+                        ? 'bg-blue-50/50 dark:bg-blue-900/10'
+                        : ''
+                    }`}
+                    onClick={() => handleSelectOne(c.candidateId)}
+                  >
+                    <td
+                      className="px-6 py-4"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <input 
                         type="checkbox" 
                         checked={selectedIds.includes(c.candidateId)}
@@ -182,20 +234,33 @@ export default function CandidateTrashPage() {
                         className="rounded border-slate-300 text-[#137fec] focus:ring-[#137fec]" 
                       />
                     </td>
+
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <AvatarInitials name={c.displayName || 'Unknown'} />
+                        <AvatarInitials 
+                          name={c.displayName || 'Chưa xác định'} 
+                        />
+
                         <div>
-                          <p className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#137fec] transition-colors">{c.displayName}</p>
-                          <p className="text-[11px] text-slate-500">{c.email}</p>
+                          <p className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#137fec] transition-colors">
+                            {c.displayName}
+                          </p>
+
+                          <p className="text-[11px] text-slate-500">
+                            {c.email}
+                          </p>
                         </div>
                       </div>
                     </td>
+
                     <td className="px-6 py-4">
                       <StatusBadge status={c.status} />
                     </td>
+
                     <td className="px-6 py-4 text-right text-sm text-slate-500 font-medium">
-                      {c.deletedAt ? new Date(c.deletedAt).toLocaleString() : 'N/A'}
+                      {c.deletedAt
+                        ? new Date(c.deletedAt).toLocaleString()
+                        : 'Không có dữ liệu'}
                     </td>
                   </tr>
                 ))
@@ -205,28 +270,33 @@ export default function CandidateTrashPage() {
         </div>
       </div>
 
-      <Pagination page={page} totalPages={totalPages} totalElements={totalElements} onPageChange={setPage} />
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        totalElements={totalElements}
+        onPageChange={setPage}
+      />
 
-      {/* Dialog Khôi phục */}
+      {/* Dialog khôi phục */}
       <ConfirmDialog
         isOpen={isRestoreDialogOpen}
         onClose={() => !isProcessing && setIsRestoreDialogOpen(false)}
         onConfirm={handleConfirmRestore}
-        title="Khôi phục Ứng viên"
-        message={`Bạn có chắc chắn muốn khôi phục ${selectedIds.length} ứng viên đã chọn về danh sách kết quả?`}
-        confirmText="Khôi phục ngay"
+        title="Khôi phục ứng viên"
+        message={`Bạn có chắc muốn khôi phục ${selectedIds.length} ứng viên đã chọn về danh sách kết quả không?`}
+        confirmText="Xác nhận khôi phục"
         cancelText="Hủy"
         type="info"
         isLoading={isProcessing}
       />
 
-      {/* Dialog Xóa vĩnh viễn */}
+      {/* Dialog xóa vĩnh viễn */}
       <ConfirmDialog
         isOpen={isDeleteDialogOpen}
         onClose={() => !isProcessing && setIsDeleteDialogOpen(false)}
         onConfirm={handleConfirmHardDelete}
-        title="Xóa vĩnh viễn Ứng viên"
-        message={`CẢNH BÁO: Bạn có chắc chắn muốn xóa vĩnh viễn ${selectedIds.length} ứng viên này? Hành động này KHÔNG THỂ hoàn tác.`}
+        title="Xóa vĩnh viễn ứng viên"
+        message={`CẢNH BÁO: Bạn có chắc muốn xóa vĩnh viễn ${selectedIds.length} ứng viên này không? Hành động này sẽ không thể hoàn tác.`}
         confirmText="Xóa vĩnh viễn"
         cancelText="Hủy"
         type="danger"

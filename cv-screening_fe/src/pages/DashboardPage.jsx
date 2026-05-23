@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import {
   MdWork, MdGroup, MdPsychology, MdCheckCircle, MdTrendingUp, MdTrendingDown,
   MdCalendarToday, MdCloudUpload, MdSmartToy, MdThumbUp, MdThumbDown,
-  MdArrowForward, MdSchedule, MdFilterList
+  MdArrowForward, MdSchedule, MdFilterList, MdCompareArrows, MdWarning,
+  MdOpenInNew
 } from 'react-icons/md'
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
@@ -351,6 +352,252 @@ export default function DashboardPage() {
           <p className="text-xs text-slate-400 mt-5">Điểm trung bình trên tất cả ứng viên đã đánh giá</p>
         </div>
       </div>
+
+      {/* ==================== AI-HR Agreement Analytics ==================== */}
+      {data.agreementSummary && data.agreementSummary.totalDecided > 0 && (
+        <>
+          {/* Section Header */}
+          <div className="flex items-center gap-3 mb-6 mt-2">
+            <div className="p-2.5 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl text-white shadow-lg shadow-indigo-500/20">
+              <MdCompareArrows size={22} />
+            </div>
+            <div>
+              <h2 className="text-xl font-black text-slate-900 dark:text-white">Độ Tương Thích AI — HR</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">So sánh đánh giá AI với quyết định thực tế của HR</p>
+            </div>
+          </div>
+
+          {/* Row 1: Gauge + Confusion Matrix + Mini KPIs */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+
+            {/* Gauge Donut */}
+            <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
+              <h4 className="text-base font-bold text-slate-900 dark:text-white mb-2">Tỉ lệ Đồng thuận</h4>
+              <p className="text-xs text-slate-500 mb-4">AI và HR cùng kết luận (bỏ qua MAYBE)</p>
+              <div className="flex flex-col items-center">
+                <div className="w-44 h-44 relative">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { name: 'Đồng thuận', value: data.agreementSummary.totalAgreed, fill: '#10b981' },
+                          { name: 'Bất đồng', value: data.agreementSummary.aiOverPositive + data.agreementSummary.aiOverNegative, fill: '#ef4444' },
+                        ].filter(d => d.value > 0)}
+                        cx="50%" cy="50%" innerRadius={55} outerRadius={72}
+                        paddingAngle={3} dataKey="value" startAngle={90} endAngle={-270}
+                      >
+                        <Cell fill="#10b981" />
+                        <Cell fill="#ef4444" />
+                      </Pie>
+                      <Tooltip formatter={(v) => [`${v} ứng viên`]} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-3xl font-black text-slate-900 dark:text-white">{data.agreementSummary.agreementRate}%</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">Agreement</span>
+                  </div>
+                </div>
+                <div className="flex gap-6 mt-4">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                    <span className="text-xs text-slate-600 dark:text-slate-400">Đồng thuận <b>{data.agreementSummary.totalAgreed}</b></span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2.5 h-2.5 rounded-full bg-red-500" />
+                    <span className="text-xs text-slate-600 dark:text-slate-400">Bất đồng <b>{data.agreementSummary.aiOverPositive + data.agreementSummary.aiOverNegative}</b></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Confusion Matrix */}
+            <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
+              <h4 className="text-base font-bold text-slate-900 dark:text-white mb-2">Ma trận Đối chiếu</h4>
+              <p className="text-xs text-slate-500 mb-4">AI dự đoán vs HR quyết định</p>
+              <div className="space-y-1">
+                {/* Header */}
+                <div className="grid grid-cols-3 gap-1">
+                  <div />
+                  <div className="text-center text-[10px] font-bold text-emerald-600 uppercase py-1">HR Đạt</div>
+                  <div className="text-center text-[10px] font-bold text-red-500 uppercase py-1">HR Trượt</div>
+                </div>
+                {/* AI Pass Row */}
+                <div className="grid grid-cols-3 gap-1">
+                  <div className="flex items-center text-[10px] font-bold text-slate-500 uppercase pr-1">AI Đạt</div>
+                  <div className="bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-xl p-3 text-center transition-all hover:scale-105 cursor-default">
+                    <p className="text-2xl font-black text-emerald-600">{data.agreementSummary.aiPassHrPass}</p>
+                    <p className="text-[9px] font-bold text-emerald-500 mt-0.5">✓ Đồng thuận</p>
+                  </div>
+                  <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-xl p-3 text-center transition-all hover:scale-105 cursor-default">
+                    <p className="text-2xl font-black text-orange-600">{data.agreementSummary.aiPassHrFail}</p>
+                    <p className="text-[9px] font-bold text-orange-500 mt-0.5">AI quá tích cực</p>
+                  </div>
+                </div>
+                {/* AI Fail Row */}
+                <div className="grid grid-cols-3 gap-1">
+                  <div className="flex items-center text-[10px] font-bold text-slate-500 uppercase pr-1">AI Trượt</div>
+                  <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-3 text-center transition-all hover:scale-105 cursor-default">
+                    <p className="text-2xl font-black text-amber-600">{data.agreementSummary.aiFailHrPass}</p>
+                    <p className="text-[9px] font-bold text-amber-500 mt-0.5">AI quá tiêu cực</p>
+                  </div>
+                  <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-xl p-3 text-center transition-all hover:scale-105 cursor-default">
+                    <p className="text-2xl font-black text-blue-600">{data.agreementSummary.aiFailHrFail}</p>
+                    <p className="text-[9px] font-bold text-blue-500 mt-0.5">✓ Đồng thuận</p>
+                  </div>
+                </div>
+              </div>
+              {data.agreementSummary.aiUncertain > 0 && (
+                <div className="mt-3 p-2 bg-slate-50 dark:bg-slate-800 rounded-lg text-center">
+                  <span className="text-xs text-slate-500">AI không chắc chắn (MAYBE): <b className="text-slate-700 dark:text-slate-300">{data.agreementSummary.aiUncertain}</b></span>
+                </div>
+              )}
+            </div>
+
+            {/* Mini KPI Cards */}
+            <div className="lg:col-span-4 grid grid-rows-3 gap-3">
+              <div className="bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-2xl p-4 text-white shadow-lg shadow-emerald-500/20">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-emerald-100 text-xs font-bold uppercase">Tổng Đồng thuận</p>
+                    <p className="text-3xl font-black mt-1">{data.agreementSummary.totalAgreed}</p>
+                  </div>
+                  <MdThumbUp size={28} className="text-emerald-200" />
+                </div>
+              </div>
+              <div className="bg-gradient-to-r from-orange-500 to-red-500 rounded-2xl p-4 text-white shadow-lg shadow-orange-500/20">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-orange-100 text-xs font-bold uppercase">AI tích cực quá</p>
+                    <p className="text-3xl font-black mt-1">{data.agreementSummary.aiOverPositive}</p>
+                  </div>
+                  <MdTrendingUp size={28} className="text-orange-200" />
+                </div>
+                <p className="text-[10px] text-orange-100 mt-1">AI nói Đạt, HR nói Trượt</p>
+              </div>
+              <div className="bg-gradient-to-r from-amber-500 to-yellow-500 rounded-2xl p-4 text-white shadow-lg shadow-amber-500/20">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-amber-100 text-xs font-bold uppercase">AI tiêu cực quá</p>
+                    <p className="text-3xl font-black mt-1">{data.agreementSummary.aiOverNegative}</p>
+                  </div>
+                  <MdTrendingDown size={28} className="text-amber-200" />
+                </div>
+                <p className="text-[10px] text-amber-100 mt-1">AI nói Trượt, HR nói Đạt</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Row 2: Agreement by Job */}
+          {(data.agreementByJob || []).length > 0 && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm mb-6">
+              <h4 className="text-base font-bold text-slate-900 dark:text-white mb-6">Tương thích theo Vị trí Tuyển dụng</h4>
+              <ResponsiveContainer width="100%" height={Math.max(200, data.agreementByJob.length * 48)}>
+                <BarChart data={data.agreementByJob.map(j => ({
+                  name: j.jobTitle?.length > 25 ? j.jobTitle.substring(0, 25) + '…' : j.jobTitle,
+                  'Tỉ lệ đồng thuận': j.agreementRate,
+                  total: j.totalDecided,
+                }))} layout="vertical" margin={{ left: 10, right: 40 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                  <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
+                  <YAxis type="category" dataKey="name" tick={{ fontSize: 11 }} width={170} />
+                  <Tooltip
+                    contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 13 }}
+                    formatter={(value, name, props) => [
+                      `${value}% (${props.payload.total} ứng viên)`,
+                      name
+                    ]}
+                  />
+                  <Bar dataKey="Tỉ lệ đồng thuận" radius={[0, 6, 6, 0]} fill="#8b5cf6"
+                    label={{ position: 'right', fontSize: 11, fontWeight: 700, formatter: (v) => `${v}%` }}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {/* Row 3: Disagreement Log */}
+          {(data.disagreementLog || []).length > 0 && (
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden mb-8">
+              <div className="p-6 flex items-center justify-between border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-900/10 dark:to-red-900/10">
+                <div className="flex items-center gap-2">
+                  <MdWarning className="text-orange-500" size={20} />
+                  <h4 className="text-base font-bold text-slate-900 dark:text-white">Các Bất đồng Gần đây</h4>
+                </div>
+                <span className="text-xs font-bold text-slate-400 bg-white dark:bg-slate-800 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-700">
+                  {data.disagreementLog.length} case{data.disagreementLog.length > 1 ? 's' : ''}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-slate-50 dark:bg-slate-800/50 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                    <tr>
+                      <th className="px-5 py-3 text-left">Ứng viên</th>
+                      <th className="px-5 py-3 text-left">Vị trí</th>
+                      <th className="px-5 py-3 text-center">AI đánh giá</th>
+                      <th className="px-5 py-3 text-center">HR quyết định</th>
+                      <th className="px-5 py-3 text-center">Điểm AI</th>
+                      <th className="px-5 py-3 text-left">Lý do HR</th>
+                      <th className="px-5 py-3 text-center w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {data.disagreementLog.map((entry, i) => {
+                      const aiLabel = ({ STRONG_YES: 'Rất phù hợp', YES: 'Phù hợp', MAYBE: 'Cần xem xét', NO: 'Không phù hợp', STRONG_NO: 'Hoàn toàn không' })[entry.aiRecommendation] || entry.aiRecommendation
+                      const isAiPositive = ['STRONG_YES', 'YES'].includes(entry.aiRecommendation)
+                      return (
+                        <tr key={i} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                          <td className="px-5 py-4">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">{entry.displayName}</p>
+                            <p className="text-[11px] text-slate-400">{entry.email}</p>
+                          </td>
+                          <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-400">{entry.jobTitle}</td>
+                          <td className="px-5 py-4 text-center">
+                            <span className={`inline-flex px-2 py-1 rounded-lg text-[11px] font-bold border ${
+                              isAiPositive
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-red-50 text-red-700 border-red-200'
+                            }`}>
+                              {aiLabel}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-center">
+                            <span className={`inline-flex px-2 py-1 rounded-lg text-[11px] font-bold border ${
+                              entry.hrDecision === 'PASSED'
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-red-50 text-red-700 border-red-200'
+                            }`}>
+                              {entry.hrDecision === 'PASSED' ? 'Đạt' : 'Trượt'}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 text-center">
+                            <span className="text-sm font-black text-slate-700 dark:text-slate-300">
+                              {entry.totalScore != null ? Math.round(entry.totalScore) : '—'}
+                            </span>
+                          </td>
+                          <td className="px-5 py-4 max-w-xs">
+                            <p className="text-sm text-slate-600 dark:text-slate-400 line-clamp-2 italic">
+                              {entry.hrNote ? `"${entry.hrNote}"` : <span className="text-slate-300">Không có ghi chú</span>}
+                            </p>
+                          </td>
+                          <td className="px-5 py-4 text-center">
+                            <Link
+                              to={`/candidates/${entry.candidateId}`}
+                              className="text-[#137fec] hover:bg-[#137fec]/10 p-1.5 rounded-lg transition-colors inline-flex"
+                              title="Xem chi tiết"
+                            >
+                              <MdOpenInNew size={16} />
+                            </Link>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </>
+      )}
 
       {/* Recent Activities */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
