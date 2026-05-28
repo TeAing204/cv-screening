@@ -27,7 +27,7 @@ public class AdminUserController {
     @PostMapping
     public ResponseEntity<?> createUser(@RequestBody CreateUserRequest req) {
         userService.createUser(req);
-        return ResponseEntity.ok(new MessageResponse("Táº¡o tÃ i khoáº£n thÃ nh cÃ´ng!"));
+        return ResponseEntity.ok(new MessageResponse("Tạo tài khoản thành công!"));
     }
 
     @PutMapping("/{id}/role")
@@ -36,24 +36,24 @@ public class AdminUserController {
                                             Authentication authentication) {
         String roleName = body.get("role");
         userService.changeUserRole(id, roleName);
-        return ResponseEntity.ok(new MessageResponse("Cáº­p nháº­t role thÃ nh cÃ´ng!"));
+        return ResponseEntity.ok(new MessageResponse("Cập nhật role thành công!"));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> deleteUser(@PathVariable Long id, Authentication authentication) {
         userService.deleteUser(id);
-        return ResponseEntity.ok(new MessageResponse("XÃ³a user thÃ nh cÃ´ng!"));
+        return ResponseEntity.ok(new MessageResponse("Xóa user thành công!"));
     }
 
     @PostMapping("/{id}/resend-verification")
     public ResponseEntity<?> resendVerification(@PathVariable Long id) {
         userService.resendVerification(id);
-        return ResponseEntity.ok(new MessageResponse("Email xÃ¡c nháº­n Ä‘Ã£ Ä‘Æ°á»£c gá»­i láº¡i!"));
+        return ResponseEntity.ok(new MessageResponse("Email xác nhận đã được gửi lại!"));
     }
 
     @PutMapping("/{id}/toggle-status")
     public ResponseEntity<?> toggleUserStatus(@PathVariable Long id) {
         userService.toggleUserStatus(id);
-        return ResponseEntity.ok(new MessageResponse("Cáº­p nháº­t tráº¡ng thÃ¡i tÃ i khoáº£n thÃ nh cÃ´ng!"));
+        return ResponseEntity.ok(new MessageResponse("Cập nhật trạng thái tài khoản thành công!"));
     }
 }

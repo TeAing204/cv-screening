@@ -25,6 +25,7 @@ import ScoreBar from "../components/ui/ScoreBar";
 import StatusBadge from "../components/ui/StatusBadge";
 import Pagination from "../components/ui/Pagination";
 import ConfirmDialog from "../components/ui/ConfirmDialog";
+import ExportDialog from "../components/ui/ExportDialog";
 import useCandidateFilter from "../hooks/useCandidateFilter";
 import toast from "react-hot-toast";
 
@@ -198,6 +199,7 @@ export default function ResultsPage() {
   // Custom Dialog
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
 
   // Bulk Selection
   const [selectedIds, setSelectedIds] = useState([]);
@@ -266,6 +268,18 @@ export default function ResultsPage() {
     setExpandedId((prev) => (prev === cid ? null : cid));
   };
 
+  const handleReEvaluate = async (candidateId, e) => {
+    e.stopPropagation();
+    try {
+      await candidateApi.reEvaluate(candidateId);
+      toast.success("Đã đưa vào hàng đợi đánh giá lại. Vui lòng làm mới trang sau ít phút.");
+      fetchCandidates();
+    } catch (err) {
+      console.error(err);
+      toast.error("Lỗi khi yêu cầu đánh giá lại");
+    }
+  };
+
   const handleSoftDeleteBulkClick = () => {
     if (selectedIds.length === 0) return;
     setIsDeleteDialogOpen(true);
@@ -288,46 +302,12 @@ export default function ResultsPage() {
     }
   };
 
-  const handleExportCSV = () => {
-    if (candidates.length === 0) {
-      toast.error("No candidates to export");
+  const handleExportClick = () => {
+    if (totalElements === 0) {
+      toast.error("Không có ứng viên nào để xuất");
       return;
     }
-
-    const headers = [
-      "Candidate ID", "Name", "Email", "AI Score",
-      "Status", "Scoring Method", "Applied Date",
-    ];
-
-    const rows = candidates.map((c) => {
-      let method = "";
-      try {
-        const bd = typeof c.breakdownJson === "string"
-          ? JSON.parse(c.breakdownJson) : c.breakdownJson;
-        method = bd?.scoringMethod || "";
-      } catch { /* ignore */ }
-
-      return [
-        c.candidateId,
-        `"${c.displayName || "Unknown"}"`,
-        `"${c.email || ""}"`,
-        c.totalScore != null ? c.totalScore.toFixed(1) : "0",
-        c.status,
-        method,
-        new Date(c.createdAt).toLocaleDateString(),
-      ];
-    });
-
-    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    link.setAttribute("href", URL.createObjectURL(blob));
-    link.setAttribute("download", `candidates_job_${id}_${new Date().toISOString().split("T")[0]}.csv`);
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success("Exported to CSV");
+    setIsExportDialogOpen(true);
   };
 
   return (
@@ -380,10 +360,10 @@ export default function ResultsPage() {
             <MdEmail size={20} /> Gửi email
           </button>
           <button
-            onClick={handleExportCSV}
+            onClick={handleExportClick}
             className="flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg text-sm font-bold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-all text-slate-700 dark:text-slate-300"
           >
-            <MdFileDownload size={20} /> Xuất
+            <MdFileDownload size={20} /> Xuất báo cáo
           </button>
         </div>
       </div>
@@ -532,11 +512,28 @@ export default function ResultsPage() {
                           <div className="flex items-center gap-3">
                             <AvatarInitials name={c.displayName || "Unknown"} />
                             <div>
-                              <p className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#137fec] transition-colors">
-                                {c.displayName}
+                              <p className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-[#137fec] transition-colors flex items-center gap-2">
+                                <span>{c.displayName}</span>
+                                {c.source === 'APPLIED' ? (
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] bg-green-50 text-green-600 px-1.5 py-0.5 rounded border border-green-200">
+                                    Từ Portal
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] bg-slate-50 text-slate-500 px-1.5 py-0.5 rounded border border-slate-200">
+                                    HR nộp
+                                  </span>
+                                )}
                                 {bd?.scoringMethod && bd.scoringMethod !== 'none' && (
-                                  <span className="ml-2 inline-flex items-center gap-0.5 text-[10px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded border border-blue-200">
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] bg-blue-50 text-blue-600 px-1.5 py-0.5 rounded border border-blue-200">
                                     <MdBolt size={12} /> Sàng lọc AI
+                                  </span>
+                                )}
+                                {c.cvFileStatus === 'FAILED' && (
+                                  <span 
+                                    className="inline-flex items-center gap-0.5 text-[10px] bg-rose-50 text-rose-600 px-1.5 py-0.5 rounded border border-rose-200"
+                                    title={c.cvFileErrorMessage || "Lỗi xử lý CV"}
+                                  >
+                                    <MdWarning size={12} /> Lỗi xử lý CV
                                   </span>
                                 )}
                               </p>
@@ -585,6 +582,13 @@ export default function ResultsPage() {
                         </td>
                         <td className="px-4 py-4 text-right">
                           <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={(e) => handleReEvaluate(c.candidateId, e)}
+                              title={c.cvFileStatus === 'FAILED' ? "AI xử lý lỗi. Thử lại" : "Đánh giá lại bằng AI"}
+                              className={`${c.cvFileStatus === 'FAILED' ? 'text-rose-500 bg-rose-50 border-rose-200' : 'text-amber-500 hover:bg-amber-50 border-transparent'} border px-2 py-1 rounded flex items-center gap-1 text-xs font-bold transition-colors`}
+                            >
+                              <MdBolt size={14} /> Lọc lại
+                            </button>
                             <button
                               onClick={(e) => { e.stopPropagation(); navigate(`/candidates/${c.candidateId}`); }}
                               className="text-[#137fec] hover:bg-[#137fec]/10 px-3 py-1.5 rounded text-xs font-bold transition-colors"
@@ -639,6 +643,14 @@ export default function ResultsPage() {
         cancelText="Hủy"
         type="warning"
         isLoading={isDeleting}
+      />
+
+      {/* Export Dialog */}
+      <ExportDialog
+        isOpen={isExportDialogOpen}
+        onClose={() => setIsExportDialogOpen(false)}
+        jobId={id}
+        jobTitle={job?.title}
       />
     </div>
   );

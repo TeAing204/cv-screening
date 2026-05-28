@@ -9,6 +9,15 @@ public class CandidateDTO {
     private String email;
     private String status;
     private String createdAt;
+    
+    private String phone;
+    private String linkedin;
+    private String coverLetter;
+    private String source;
+
+    // CvFile info
+    private String cvFileStatus;
+    private String cvFileErrorMessage;
 
     // Score info
     private Double skillsScore;

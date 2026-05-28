@@ -27,6 +27,15 @@ public class Candidate {
 
     private String displayName;
     private String email;
+    private String phone;
+    private String linkedin;
+
+    @Column(columnDefinition = "TEXT")
+    private String coverLetter;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private CandidateSource source = CandidateSource.SOURCED;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

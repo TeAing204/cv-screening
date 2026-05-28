@@ -2,15 +2,14 @@ package learning.spring.cvscreening.service.implementation;
 
 import learning.spring.cvscreening.service.interfaces.UserService;
 import learning.spring.cvscreening.service.interfaces.EmailService;
+import learning.spring.cvscreening.repository.OrganizationRepository;
 import learning.spring.cvscreening.repository.PasswordResetTokenRepository;
 import learning.spring.cvscreening.repository.RoleRepository;
 import learning.spring.cvscreening.repository.UserRepository;
 import learning.spring.cvscreening.exception.APIException;
 import learning.spring.cvscreening.exception.ResourceNotFoundException;
-import learning.spring.cvscreening.model.AppRole;
-import learning.spring.cvscreening.model.PasswordResetToken;
-import learning.spring.cvscreening.model.Role;
-import learning.spring.cvscreening.model.User;
+import learning.spring.cvscreening.model.*;
+import learning.spring.cvscreening.security.TenantContext;
 import learning.spring.cvscreening.security.request.ChangePasswordRequest;
 import learning.spring.cvscreening.security.request.CreateUserRequest;
 import learning.spring.cvscreening.security.request.SignupRequest;
@@ -22,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -43,17 +43,22 @@ public class UserServiceImpl implements UserService {
     @Autowired
     private EmailService emailService;
 
+    @Autowired
+    private OrganizationRepository organizationRepository;
+
     @Value("${app.reset-password-token-expiry-minutes}")
     private int resetTokenExpiryMinutes;
 
-    // â”€â”€â”€ User Profile â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── User Profile ────────────────────────────────────────────────────────────
 
     @Override
     public UserInfoResponse getProfile(Long userId) {
         User user = getUserById(userId);
         List<String> roles = user.getRoles().stream()
                 .map(r -> r.getRoleName().name()).collect(Collectors.toList());
-        return new UserInfoResponse(user.getUserId(), user.getUsername(), user.getEmail(), roles);
+        Long orgId = user.getOrganization() != null ? user.getOrganization().getOrganizationId() : null;
+        String orgName = user.getOrganization() != null ? user.getOrganization().getName() : null;
+        return new UserInfoResponse(user.getUserId(), user.getUsername(), user.getEmail(), roles, orgId, orgName);
     }
 
     @Override
@@ -62,10 +67,10 @@ public class UserServiceImpl implements UserService {
         User user = getUserById(userId);
 
         if (!user.getUsername().equals(req.getUsername()) && userRepository.existsByUsername(req.getUsername())) {
-            throw new APIException("TÃªn Ä‘Äƒng nháº­p Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng!");
+            throw new APIException("Tên đăng nhập đã được sử dụng!");
         }
         if (!user.getEmail().equals(req.getEmail()) && userRepository.existsByEmail(req.getEmail())) {
-            throw new APIException("Email Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng!");
+            throw new APIException("Email đã được sử dụng!");
         }
 
         user.setUsername(req.getUsername());
@@ -79,24 +84,36 @@ public class UserServiceImpl implements UserService {
         User user = getUserById(userId);
 
         if (!encoder.matches(req.getOldPassword(), user.getPassword())) {
-            throw new APIException("Máº­t kháº©u cÅ© khÃ´ng chÃ­nh xÃ¡c!");
+            throw new APIException("Mật khẩu cũ không chính xác!");
         }
         if (!req.getNewPassword().equals(req.getConfirmPassword())) {
-            throw new APIException("Máº­t kháº©u xÃ¡c nháº­n khÃ´ng khá»›p!");
+            throw new APIException("Mật khẩu xác nhận không khớp!");
         }
         if (req.getNewPassword().length() < 6) {
-            throw new APIException("Máº­t kháº©u má»›i pháº£i cÃ³ Ã­t nháº¥t 6 kÃ½ tá»±!");
+            throw new APIException("Mật khẩu mới phải có ít nhất 6 ký tự!");
         }
 
         user.setPassword(encoder.encode(req.getNewPassword()));
+        // Xóa flag bắt buộc đổi mật khẩu (nếu có)
+        user.setMustChangePassword(false);
         userRepository.save(user);
     }
 
-    // â”€â”€â”€ Admin User Management â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── Admin User Management ───────────────────────────────────────────────────
 
     @Override
     public List<Map<String, Object>> getAllUsers() {
-        List<User> users = userRepository.findAll();
+        Long orgId = TenantContext.getCurrentOrganizationId();
+
+        List<User> users;
+        if (orgId != null) {
+            // Admin/HR chỉ thấy users trong Organization mình
+            users = userRepository.findByOrganizationOrganizationId(orgId);
+        } else {
+            // Super Admin thấy tất cả
+            users = userRepository.findAll();
+        }
+
         return users.stream().map(u -> {
             Map<String, Object> map = new LinkedHashMap<>();
             map.put("id", u.getUserId());
@@ -105,6 +122,9 @@ public class UserServiceImpl implements UserService {
             map.put("enabled", u.isEnabled());
             map.put("roles", u.getRoles().stream()
                     .map(r -> r.getRoleName().name()).collect(Collectors.toList()));
+            if (u.getOrganization() != null) {
+                map.put("organizationName", u.getOrganization().getName());
+            }
             return map;
         }).collect(Collectors.toList());
     }
@@ -113,19 +133,19 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void createUser(CreateUserRequest req) {
         if (req.getUsername() == null || req.getUsername().isBlank()) {
-            throw new APIException("TÃªn Ä‘Äƒng nháº­p khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng!");
+            throw new APIException("Tên đăng nhập không được để trống!");
         }
         if (req.getEmail() == null || req.getEmail().isBlank()) {
-            throw new APIException("Email khÃ´ng Ä‘Æ°á»£c Ä‘á»ƒ trá»‘ng!");
+            throw new APIException("Email không được để trống!");
         }
         if (req.getPassword() == null || req.getPassword().length() < 6) {
-            throw new APIException("Máº­t kháº©u pháº£i cÃ³ Ã­t nháº¥t 6 kÃ½ tá»±!");
+            throw new APIException("Mật khẩu phải có ít nhất 6 ký tự!");
         }
         if (userRepository.existsByUsername(req.getUsername())) {
-            throw new APIException("TÃªn Ä‘Äƒng nháº­p Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng!");
+            throw new APIException("Tên đăng nhập đã được sử dụng!");
         }
         if (userRepository.existsByEmail(req.getEmail())) {
-            throw new APIException("Email Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng!");
+            throw new APIException("Email đã được sử dụng!");
         }
 
         String roleName = (req.getRole() != null && !req.getRole().isBlank()) ? req.getRole() : "ROLE_HR";
@@ -134,14 +154,55 @@ public class UserServiceImpl implements UserService {
         User user = new User(req.getUsername(), req.getEmail(), encoder.encode(req.getPassword()));
         user.setRoles(new HashSet<>(Set.of(role)));
 
-        // TÃ i khoáº£n má»›i cáº§n xÃ¡c nháº­n email trÆ°á»›c khi active
-        user.setEnabled(false);
-        String verificationToken = UUID.randomUUID().toString();
-        user.setVerificationToken(verificationToken);
+        // Gán Organization từ admin đang tạo
+        Long orgId = TenantContext.getCurrentOrganizationId();
+        if (orgId != null) {
+            Organization org = organizationRepository.findById(orgId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Organization", "id", orgId));
+            user.setOrganization(org);
+        }
+
+        // Tài khoản mới được tạo bởi admin: enabled ngay, bắt buộc đổi mật khẩu khi đăng nhập lần đầu
+        user.setEnabled(true);
+        user.setMustChangePassword(true);
         userRepository.save(user);
 
-        // Gá»­i email xÃ¡c nháº­n
-        emailService.sendVerificationEmail(user.getEmail(), verificationToken);
+        // Gửi email thông báo tạo tài khoản kèm thông tin đăng nhập
+        emailService.sendNewAccountEmail(user.getEmail(), req.getUsername(), req.getPassword());
+    }
+
+    @Override
+    @Transactional
+    public void createSuperAdmin(CreateUserRequest req) {
+        if (req.getUsername() == null || req.getUsername().isBlank()) {
+            throw new APIException("Tên đăng nhập không được để trống!");
+        }
+        if (req.getEmail() == null || req.getEmail().isBlank()) {
+            throw new APIException("Email không được để trống!");
+        }
+        if (req.getPassword() == null || req.getPassword().length() < 6) {
+            throw new APIException("Mật khẩu phải có ít nhất 6 ký tự!");
+        }
+        if (userRepository.existsByUsername(req.getUsername())) {
+            throw new APIException("Tên đăng nhập đã được sử dụng!");
+        }
+        if (userRepository.existsByEmail(req.getEmail())) {
+            throw new APIException("Email đã được sử dụng!");
+        }
+
+        Role role = getRoleByString("ROLE_SUPER_ADMIN");
+
+        User user = new User(req.getUsername(), req.getEmail(), encoder.encode(req.getPassword()));
+        user.setRoles(new HashSet<>(Set.of(role)));
+        user.setOrganization(null); // Super Admin không thuộc tổ chức nào
+
+        // Tài khoản mới được tạo bởi admin: enabled ngay, bắt buộc đổi mật khẩu khi đăng nhập lần đầu
+        user.setEnabled(true);
+        user.setMustChangePassword(true);
+        userRepository.save(user);
+
+        // Gửi email thông báo tạo tài khoản kèm thông tin đăng nhập
+        emailService.sendNewAccountEmail(user.getEmail(), req.getUsername(), req.getPassword());
     }
 
     @Override
@@ -167,12 +228,13 @@ public class UserServiceImpl implements UserService {
     public void resendVerification(Long userId) {
         User user = getUserById(userId);
         if (user.isEnabled()) {
-            throw new APIException("TÃ i khoáº£n Ä‘Ã£ Ä‘Æ°á»£c kÃ­ch hoáº¡t!");
+            throw new APIException("Tài khoản đã được kích hoạt!");
         }
-        String verificationToken = UUID.randomUUID().toString();
-        user.setVerificationToken(verificationToken);
+        String otpCode = generateOtpCode();
+        user.setVerificationToken(otpCode);
+        user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(10));
         userRepository.save(user);
-        emailService.sendVerificationEmail(user.getEmail(), verificationToken);
+        emailService.sendVerificationEmail(user.getEmail(), otpCode);
     }
 
     @Override
@@ -183,16 +245,16 @@ public class UserServiceImpl implements UserService {
         userRepository.save(user);
     }
 
-    // â”€â”€â”€ Auth â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── Auth ────────────────────────────────────────────────────────────────────
 
     @Override
     @Transactional
     public void registerUser(SignupRequest signupRequest) {
         if (userRepository.existsByUsername(signupRequest.getUsername())) {
-            throw new APIException("TÃªn Ä‘Äƒng nháº­p Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng!");
+            throw new APIException("Tên đăng nhập đã được sử dụng!");
         }
         if (userRepository.existsByEmail(signupRequest.getEmail())) {
-            throw new APIException("Email Ä‘Ã£ Ä‘Æ°á»£c sá»­ dá»¥ng!");
+            throw new APIException("Email đã được sử dụng!");
         }
 
         User user = new User(signupRequest.getUsername(), signupRequest.getEmail(),
@@ -220,32 +282,33 @@ public class UserServiceImpl implements UserService {
         }
         user.setRoles(roles);
 
-        // TÃ i khoáº£n tá»± Ä‘Äƒng kÃ½ cáº§n xÃ¡c nháº­n email
+        // Tài khoản tự đăng ký cần xác nhận email
         user.setEnabled(false);
-        String verificationToken = UUID.randomUUID().toString();
-        user.setVerificationToken(verificationToken);
+        String otpCode = generateOtpCode();
+        user.setVerificationToken(otpCode);
+        user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(10));
         userRepository.save(user);
 
-        emailService.sendVerificationEmail(user.getEmail(), verificationToken);
+        emailService.sendVerificationEmail(user.getEmail(), otpCode);
     }
 
-    // â”€â”€â”€ Password Reset â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── Password Reset ───────────────────────────────────────────────────────────
 
     @Override
     @Transactional
     public void forgotPassword(String email) {
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new APIException("KhÃ´ng tÃ¬m tháº¥y tÃ i khoáº£n vá»›i email nÃ y!"));
+                .orElseThrow(() -> new APIException("Không tìm thấy tài khoản với email này!"));
 
-        // XÃ³a token cÅ© náº¿u cÃ³
+        // Xóa token cũ nếu có
         passwordResetTokenRepository.deleteByUser(user);
 
-        // Táº¡o token má»›i
+        // Tạo token mới
         String token = UUID.randomUUID().toString();
         PasswordResetToken resetToken = new PasswordResetToken(token, user, resetTokenExpiryMinutes);
         passwordResetTokenRepository.save(resetToken);
 
-        // Gá»­i email
+        // Gửi email
         emailService.sendPasswordResetEmail(user.getEmail(), token);
     }
 
@@ -253,46 +316,67 @@ public class UserServiceImpl implements UserService {
     @Transactional
     public void resetPassword(String token, String newPassword, String confirmPassword) {
         if (newPassword == null || newPassword.length() < 6) {
-            throw new APIException("Máº­t kháº©u má»›i pháº£i cÃ³ Ã­t nháº¥t 6 kÃ½ tá»±!");
+            throw new APIException("Mật khẩu mới phải có ít nhất 6 ký tự!");
         }
         if (!newPassword.equals(confirmPassword)) {
-            throw new APIException("Máº­t kháº©u xÃ¡c nháº­n khÃ´ng khá»›p!");
+            throw new APIException("Mật khẩu xác nhận không khớp!");
         }
 
         PasswordResetToken resetToken = passwordResetTokenRepository.findByToken(token)
-                .orElseThrow(() -> new APIException("Token khÃ´ng há»£p lá»‡ hoáº·c Ä‘Ã£ háº¿t háº¡n!"));
+                .orElseThrow(() -> new APIException("Token không hợp lệ hoặc đã hết hạn!"));
 
         if (resetToken.isExpired()) {
             passwordResetTokenRepository.delete(resetToken);
-            throw new APIException("Link Ä‘áº·t láº¡i máº­t kháº©u Ä‘Ã£ háº¿t háº¡n! Vui lÃ²ng yÃªu cáº§u láº¡i.");
+            throw new APIException("Link đặt lại mật khẩu đã hết hạn! Vui lòng yêu cầu lại.");
         }
 
         User user = resetToken.getUser();
         user.setPassword(encoder.encode(newPassword));
         userRepository.save(user);
 
-        // XÃ³a token sau khi dÃ¹ng
+        // Xóa token sau khi dùng
         passwordResetTokenRepository.delete(resetToken);
     }
 
-    // â”€â”€â”€ Email Verification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── Email Verification - OTP ─────────────────────────────────────────────────
 
     @Override
     @Transactional
-    public void verifyEmail(String token) {
-        User user = userRepository.findByVerificationToken(token)
-                .orElseThrow(() -> new APIException("Token xÃ¡c nháº­n khÃ´ng há»£p lá»‡!"));
+    public void verifyEmail(String email, String code) {
+        User user = userRepository.findByEmailAndVerificationToken(email, code)
+                .orElseThrow(() -> new APIException("Mã xác nhận không chính xác!"));
 
         if (user.isEnabled()) {
-            throw new APIException("TÃ i khoáº£n Ä‘Ã£ Ä‘Æ°á»£c kÃ­ch hoáº¡t trÆ°á»›c Ä‘Ã³!");
+            throw new APIException("Tài khoản đã được kích hoạt trước đó!");
+        }
+
+        if (user.getVerificationCodeExpiry() != null
+                && user.getVerificationCodeExpiry().isBefore(LocalDateTime.now())) {
+            throw new APIException("Mã xác nhận đã hết hạn! Vui lòng yêu cầu gửi lại.");
         }
 
         user.setEnabled(true);
         user.setVerificationToken(null);
+        user.setVerificationCodeExpiry(null);
         userRepository.save(user);
     }
 
-    // â”€â”€â”€ Helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    @Override
+    @Transactional
+    public void resendVerificationByEmail(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new APIException("Không tìm thấy tài khoản với email này!"));
+        if (user.isEnabled()) {
+            throw new APIException("Tài khoản đã được kích hoạt!");
+        }
+        String otpCode = generateOtpCode();
+        user.setVerificationToken(otpCode);
+        user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(10));
+        userRepository.save(user);
+        emailService.sendVerificationEmail(user.getEmail(), otpCode);
+    }
+
+    // ─── Helpers ──────────────────────────────────────────────────────────────────
 
     private User getUserById(Long userId) {
         return userRepository.findById(userId)
@@ -305,7 +389,11 @@ public class UserServiceImpl implements UserService {
             return roleRepository.findByRoleName(appRole)
                     .orElseThrow(() -> new APIException("Role not found: " + roleName));
         } catch (IllegalArgumentException e) {
-            throw new APIException("Role khÃ´ng há»£p lá»‡: " + roleName);
+            throw new APIException("Role không hợp lệ: " + roleName);
         }
+    }
+
+    private String generateOtpCode() {
+        return String.format("%06d", new Random().nextInt(1000000));
     }
 }

@@ -1,6 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 @import "tailwindcss";
 
+/* ─── Tailwind v4: Dark mode via .dark class (not media query) ─── */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-primary: #137fec;
   --color-background-light: #f6f7f8;
@@ -22,7 +25,16 @@ body {
   padding: 0;
 }
 
-/* Custom scrollbar */
+/* ─── Smooth theme transition ─── */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.15s ease !important;
+  transition-delay: 0s !important;
+}
+
+/* ─── Custom scrollbar ─── */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -41,7 +53,57 @@ body {
   background: #374151;
 }
 
-/* Range input styling */
+/* ─── Global Form Element Styling ─── */
+/* Color scheme follows theme for native elements (date pickers, etc) */
+input, select, textarea {
+  color-scheme: light;
+}
+
+.dark input, .dark select, .dark textarea {
+  color-scheme: dark;
+}
+
+/* Custom select dropdown arrow (replaces Chrome default) */
+select {
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+  background-position: right 0.625rem center;
+  background-repeat: no-repeat;
+  background-size: 1.25rem 1.25rem;
+}
+
+/* Placeholder color — consistent across browsers */
+input::placeholder,
+textarea::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #64748b;
+  opacity: 1;
+}
+
+/* Focus ring — consistent blue glow */
+input:focus,
+select:focus,
+textarea:focus {
+  box-shadow: 0 0 0 3px rgba(19, 127, 236, 0.15);
+}
+
+.dark input:focus,
+.dark select:focus,
+.dark textarea:focus {
+  box-shadow: 0 0 0 3px rgba(19, 127, 236, 0.25);
+}
+
+/* Option elements in dark mode */
+.dark option {
+  background-color: #1e293b;
+  color: #e2e8f0;
+}
+
+/* ─── Range input styling ─── */
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
@@ -50,6 +112,12 @@ input[type="range"]::-webkit-slider-thumb {
   background: #137fec;
   cursor: pointer;
   border-radius: 50%;
+}
+
+/* ─── Checkbox / Radio custom styling ─── */
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: #137fec;
 }
 
 button {

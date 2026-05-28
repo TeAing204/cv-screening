@@ -7,8 +7,11 @@ import learning.spring.cvscreening.service.interfaces.BatchService;
 import learning.spring.cvscreening.service.interfaces.CvParserService;
 import learning.spring.cvscreening.service.interfaces.EmbeddingService;
 import learning.spring.cvscreening.service.interfaces.LlmEvaluationService;
+import learning.spring.cvscreening.service.interfaces.NotificationService;
+import learning.spring.cvscreening.exception.APIException;
 import learning.spring.cvscreening.exception.ResourceNotFoundException;
 import learning.spring.cvscreening.model.*;
+import learning.spring.cvscreening.security.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +57,9 @@ public class BatchServiceImpl implements BatchService {
 
     @Autowired
     private LlmEvaluationService llmEvaluationService;
+    
+    @Autowired
+    private NotificationService notificationService;
 
     @Value("${project.image}")
     private String imagePath;
@@ -122,13 +128,13 @@ public class BatchServiceImpl implements BatchService {
         List<CvFile> cvFiles = cvFileRepository.findByBatchBatchId(batchId);
         int totalFiles = cvFiles.size();
 
-        log.info("=== Báº®T Äáº¦U PIPELINE AI ===");
+        log.info("=== Báº®T Ä áº¦U PIPELINE AI ===");
         log.info("Batch #{}, {} files, Job: {}", batchId, totalFiles, job.getTitle());
 
         try {
             // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ PHASE 1: TEXT PARSING â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             log.info("Phase 1/4: Parsing CV files...");
-            batch.setProgressMessage("Äang trÃ­ch xuáº¥t vÄƒn báº£n tá»« CV...");
+            batch.setProgressMessage("Đang trích xuất văn bản từ CV...");
             batchRepository.save(batch);
 
             for (CvFile cvFile : cvFiles) {
@@ -160,23 +166,23 @@ public class BatchServiceImpl implements BatchService {
                 }
             }
 
-            // Lá»c ra cÃ¡c file Ä‘Ã£ parse thÃ nh cÃ´ng
+            // Lá» c ra cÃ¡c file Ä‘Ã£ parse thÃ nh cÃ´ng
             List<CvFile> parsedFiles = cvFiles.stream()
                     .filter(f -> f.getStatus() == ProcessingStatus.DONE && f.getParsedText() != null)
                     .collect(Collectors.toList());
 
             if (parsedFiles.isEmpty()) {
                 batch.setStatus(ProcessingStatus.DONE);
-                batch.setProgressMessage("KhÃ´ng cÃ³ file nÃ o parse Ä‘Æ°á»£c.");
+                batch.setProgressMessage("Không có file nào parse được.");
                 batchRepository.save(batch);
                 return;
             }
 
             // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ PHASE 2: EMBEDDING SIMILARITY (BATCH) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            // Thay vÃ¬ gá»i embed() tá»«ng CV má»™t (N request riÃªng láº»), dÃ¹ng batchEmbed()
+            // Thay vÃ¬ gá» i embed() tá»«ng CV má»™t (N request riÃªng láº$), dÃ¹ng batchEmbed()
             // Ä‘á»ƒ gá»­i Táº¤T Cáº¢ text CV lÃªn API trong 1 request duy nháº¥t
             log.info("Phase 2/4: Batch Embedding... ({} files)", parsedFiles.size());
-            batch.setProgressMessage("Äang tÃ­nh toÃ¡n embedding similarity...");
+            batch.setProgressMessage("Đang tính toán embedding similarity...");
             batchRepository.save(batch);
 
             // Táº¡o JD text & embedding (chá»‰ 1 text â†’ dÃ¹ng embed() Ä‘Æ¡n láº»)
@@ -235,21 +241,16 @@ public class BatchServiceImpl implements BatchService {
                     similarityMap.getOrDefault(a.getCvFileId(), 0.0)));
 
             // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ NGÆ¯á» NG Lá»ŒC SIMILARITY (CUTOFF) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            // Má»¥c Ä‘Ã­ch: Chá»‰ Ä‘Æ°a nhá»¯ng CV cÃ³ Ä‘á»™ tÆ°Æ¡ng Ä‘á»“ng Ä‘á»§ cao vÃ o Phase 3 (LLM).
-            // Náº¾U MUá»N Táº®T NGÆ¯á» NG Lá»ŒC (cho táº¥t cáº£ CV Ä‘i vÃ o LLM):
-            //   Äáº·t SIMILARITY_CUTOFF = 0.0 vÃ  MAX_LLM_CANDIDATES = Integer.MAX_VALUE
-            //   Hoáº·c comment (//) toÃ n bá»™ block "NgÆ°á»¡ng Lá»c" bÃªn dÆ°á»›i vÃ  Ä‘á»•i qualifiedFiles â†’ parsedFiles
             double SIMILARITY_CUTOFF = 0.3;   // NgÆ°á»¡ng tá»‘i thiá»ƒu Ä‘á»ƒ CV Ä‘Æ°á»£c LLM Ä‘Ã¡nh giÃ¡
             int MAX_LLM_CANDIDATES = 50;       // Sá»‘ CV tá»‘i Ä‘a Ä‘i vÃ o Phase 3
 
-            // Lá»c: chá»‰ láº¥y CV cÃ³ similarity >= ngÆ°á»¡ng, giá»›i háº¡n tá»‘i Ä‘a MAX_LLM_CANDIDATES
+            // Lá» c: chá»‰ láº¥y CV cÃ³ similarity >= ngÆ°á»¡ng, giá»›i háº¡n tá»‘i Ä‘a MAX_LLM_CANDIDATES
             List<CvFile> qualifiedFiles = parsedFiles.stream()
                     .filter(f -> similarityMap.getOrDefault(f.getCvFileId(), 0.0) >= SIMILARITY_CUTOFF)
                     .limit(MAX_LLM_CANDIDATES)
                     .collect(Collectors.toList());
 
-            // Nhá»¯ng CV KHÃ”NG Ä‘áº¡t ngÆ°á»¡ng â†’ váº«n táº¡o Candidate nhÆ°ng KHÃ”NG gá»i LLM
-            // Äiá»ƒm dá»±a trÃªn similarity (quy vá» thang 100), ghi nháº­n scoringMethod = "EMBEDDING_ONLY"
+            // Nhá»¯ng CV KHÃ”NG Ä‘áº¡t ngÆ°á»¡ng â†’ váº«n táº¡o Candidate nhÆ°ng KHÃ”NG gá» i LLM
             List<CvFile> disqualifiedFiles = parsedFiles.stream()
                     .filter(f -> similarityMap.getOrDefault(f.getCvFileId(), 0.0) < SIMILARITY_CUTOFF)
                     .collect(Collectors.toList());
@@ -259,20 +260,19 @@ public class BatchServiceImpl implements BatchService {
                 createEmbeddingOnlyCandidate(cvFile, sim);
             }
 
-            log.info("  â†’ Cutoff: {} CV Ä‘áº¡t ngÆ°á»¡ng (similarity >= {}), {} CV bá»‹ lá»c (EMBEDDING_ONLY)",
+            log.info("  â†’ Cutoff: {} CV Ä‘áº¡t ngÆ°á»¡ng (similarity >= {}), {} CV bá»‹ lá» c (EMBEDDING_ONLY)",
                     qualifiedFiles.size(), SIMILARITY_CUTOFF, disqualifiedFiles.size());
 
             if (qualifiedFiles.isEmpty()) {
                 batch.setStatus(ProcessingStatus.DONE);
-                batch.setProgressMessage("KhÃ´ng cÃ³ CV nÃ o Ä‘áº¡t ngÆ°á»¡ng similarity " + SIMILARITY_CUTOFF + " Ä‘á»ƒ Ä‘Ã¡nh giÃ¡ chi tiáº¿t.");
+                batch.setProgressMessage("Không có CV nào đạt ngưỡng similarity " + SIMILARITY_CUTOFF + " để đánh giá chi tiết.");
                 batchRepository.save(batch);
                 log.info("=== PIPELINE HOÃ€N Táº¤T (khÃ´ng CV nÃ o Ä‘áº¡t ngÆ°á»¡ng) ===");
                 return;
             }
 
             // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ PHASE 3: LLM EVALUATION â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            // Chá»‰ Ä‘Ã¡nh giÃ¡ nhá»¯ng CV qualifiedFiles (Ä‘Ã£ vÆ°á»£t ngÆ°á»¡ng cutoff)
-            log.info("Phase 3/4: LLM Evaluation... ({} files, bá» qua {} files)", qualifiedFiles.size(), disqualifiedFiles.size());
+            log.info("Phase 3/4: LLM Evaluation... ({} files, bá»  qua {} files)", qualifiedFiles.size(), disqualifiedFiles.size());
 
             // Parse criteria & weights
             Map<String, Double> weights = parseCriteriaWeights(job.getCriteriaJson());
@@ -281,13 +281,13 @@ public class BatchServiceImpl implements BatchService {
 
             for (CvFile cvFile : qualifiedFiles) {
                 int current = processedCount.incrementAndGet();
-                batch.setProgressMessage(String.format("AI Ä‘ang Ä‘Ã¡nh giÃ¡ CV %d/%d...", current, qualifiedFiles.size()));
+                batch.setProgressMessage(String.format("AI đang đánh giá CV %d/%d...", current, qualifiedFiles.size()));
                 batchRepository.save(batch);
 
                 try {
                     if (current > 1) Thread.sleep(llmDelayMs);
 
-                    // Gá»i LLM
+                    // Gá» i LLM
                     JsonNode evaluation = llmEvaluationService.evaluateAndExtract(
                             cvFile.getParsedText(), jdText, job.getCriteriaJson(), weights);
 
@@ -319,7 +319,7 @@ public class BatchServiceImpl implements BatchService {
             // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ HOÃ€N Táº¤T â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             batch.setStatus(ProcessingStatus.DONE);
             int totalProcessed = qualifiedFiles.size() + disqualifiedFiles.size();
-            batch.setProgressMessage(String.format("HoÃ n táº¥t: %d CV (LLM: %d, Embedding-only: %d)",
+            batch.setProgressMessage(String.format("Hoàn tất: %d CV (LLM: %d, Embedding-only: %d)",
                     totalProcessed, qualifiedFiles.size(), disqualifiedFiles.size()));
             batchRepository.save(batch);
             log.info("=== PIPELINE HOÃ€N Táº¤T ===");
@@ -327,7 +327,7 @@ public class BatchServiceImpl implements BatchService {
         } catch (Exception e) {
             log.error("Pipeline error: {}", e.getMessage(), e);
             batch.setStatus(ProcessingStatus.FAILED);
-            batch.setProgressMessage("Lá»—i pipeline: " + e.getMessage());
+            batch.setProgressMessage("Lỗi pipeline: " + e.getMessage());
             batchRepository.save(batch);
         }
     }
@@ -347,19 +347,20 @@ public class BatchServiceImpl implements BatchService {
         }
 
         // Cáº­p nháº­t thÃ´ng tin tá»« LLM
-        String detectedName = evaluation.path("candidateName").asText("N/A");
-        if (detectedName != null && !detectedName.equals("N/A") && !detectedName.isEmpty()) {
-            candidate.setDisplayName(detectedName);
-        } else {
-            candidate.setDisplayName(getNameFromFilename(cvFile.getOriginalFilename()));
-        }
+        if (candidate.getSource() != CandidateSource.APPLIED) {
+            String detectedName = evaluation.path("candidateName").asText("N/A");
+            if (detectedName != null && !detectedName.equals("N/A") && !detectedName.isEmpty()) {
+                candidate.setDisplayName(detectedName);
+            } else {
+                candidate.setDisplayName(getNameFromFilename(cvFile.getOriginalFilename()));
+            }
 
-        // Cáº­p nháº­t email tá»« LLM (náº¿u detect Ä‘Æ°á»£c)
-        String detectedEmail = evaluation.path("candidateEmail").asText(null);
-        if (detectedEmail != null && !detectedEmail.isEmpty() && detectedEmail.contains("@")) {
-            candidate.setEmail(detectedEmail);
-        } else if (candidate.getEmail() == null) {
-            candidate.setEmail("candidate_" + cvFile.getCvFileId() + "@cv.local");
+            String detectedEmail = evaluation.path("candidateEmail").asText(null);
+            if (detectedEmail != null && !detectedEmail.isEmpty() && detectedEmail.contains("@")) {
+                candidate.setEmail(detectedEmail);
+            } else if (candidate.getEmail() == null) {
+                candidate.setEmail("candidate_" + cvFile.getCvFileId() + "@cv.local");
+            }
         }
 
         candidate.setStatus(DecisionStatus.TO_REVIEW);
@@ -368,7 +369,7 @@ public class BatchServiceImpl implements BatchService {
 
     private void computeHybridScoreAndSave(Candidate candidate, JsonNode evaluation,
                                            Map<String, Double> weights, double similarity) {
-        // Äá»c scores tá»« LLM
+        // Ä á» c scores tá»« LLM
         double skillsScore = evaluation.path("skillsScore").asDouble(0);
         double expScore = evaluation.path("expScore").asDouble(0);
         double eduScore = evaluation.path("eduScore").asDouble(0);
@@ -430,10 +431,21 @@ public class BatchServiceImpl implements BatchService {
     }
 
     private void createFallbackCandidate(CvFile cvFile, double similarity) {
-        Candidate candidate = new Candidate();
-        candidate.setCvFile(cvFile);
-        candidate.setDisplayName(getNameFromFilename(cvFile.getOriginalFilename()));
-        candidate.setEmail("candidate_" + cvFile.getCvFileId() + "@cv.local");
+        List<Candidate> existing = candidateRepository.findByCvFileCvFileId(cvFile.getCvFileId());
+        Candidate candidate;
+
+        if (!existing.isEmpty()) {
+            candidate = existing.get(0);
+        } else {
+            candidate = new Candidate();
+            candidate.setCvFile(cvFile);
+        }
+
+        if (candidate.getSource() != CandidateSource.APPLIED) {
+            candidate.setDisplayName(getNameFromFilename(cvFile.getOriginalFilename()));
+            candidate.setEmail("candidate_" + cvFile.getCvFileId() + "@cv.local");
+        }
+        
         candidate.setStatus(DecisionStatus.TO_REVIEW);
         candidate = candidateRepository.save(candidate);
 
@@ -454,14 +466,6 @@ public class BatchServiceImpl implements BatchService {
         scoreResultRepository.save(sr);
     }
 
-    /**
-     * Táº¡o Candidate cho cÃ¡c CV KHÃ”NG Ä‘áº¡t ngÆ°á»¡ng similarity cutoff.
-     * Nhá»¯ng CV nÃ y KHÃ”NG Ä‘Æ°á»£c gá»i LLM (tiáº¿t kiá»‡m thá»i gian + chi phÃ­ API).
-     * Äiá»ƒm dá»±a trÃªn similarity score (quy vá» thang 0-100).
-     * scoringMethod = "EMBEDDING_ONLY" Ä‘á»ƒ phÃ¢n biá»‡t vá»›i "HYBRID" (Ä‘Ã£ qua LLM).
-     *
-     * Náº¿u muá»‘n táº¯t ngÆ°á»¡ng lá»c, comment (//) pháº§n gá»i method nÃ y trong processHybridPipeline().
-     */
     private void createEmbeddingOnlyCandidate(CvFile cvFile, double similarity) {
         // Kiá»ƒm tra candidate Ä‘Ã£ tá»“n táº¡i chÆ°a (trÃ¡nh duplicate náº¿u cháº¡y láº¡i batch)
         List<Candidate> existing = candidateRepository.findByCvFileCvFileId(cvFile.getCvFileId());
@@ -474,15 +478,16 @@ public class BatchServiceImpl implements BatchService {
             candidate.setCvFile(cvFile);
         }
 
-        candidate.setDisplayName(getNameFromFilename(cvFile.getOriginalFilename()));
-        if (candidate.getEmail() == null) {
-            candidate.setEmail("candidate_" + cvFile.getCvFileId() + "@cv.local");
+        if (candidate.getSource() != CandidateSource.APPLIED) {
+            candidate.setDisplayName(getNameFromFilename(cvFile.getOriginalFilename()));
+            if (candidate.getEmail() == null) {
+                candidate.setEmail("candidate_" + cvFile.getCvFileId() + "@cv.local");
+            }
         }
         candidate.setStatus(DecisionStatus.TO_REVIEW);
         candidate = candidateRepository.save(candidate);
 
-        // Quy similarity (0.0 - 1.0) vá» thang Ä‘iá»ƒm 100
-        // VÃ­ dá»¥: similarity = 0.25 â†’ totalScore = 25.0
+        // Quy similarity (0.0 - 1.0) vá»  thang Ä‘iá»ƒm 100
         double totalScore = Math.round(similarity * 1000.0) / 10.0;
 
         // XÃ³a ScoreResult cÅ© náº¿u cÃ³
@@ -500,7 +505,7 @@ public class BatchServiceImpl implements BatchService {
         sr.setExpLevel("N/A");
         sr.setEduLevel("N/A");
         sr.setSimilarityScore(Math.round(similarity * 1000.0) / 1000.0);
-        sr.setScoringMethod("EMBEDDING_ONLY");  // ÄÃ¡nh dáº¥u: chá»‰ dÃ¹ng embedding, khÃ´ng qua LLM
+        sr.setScoringMethod("EMBEDDING_ONLY");  // Ä Ä‚ánh dấu: chỉ dùng embedding, không qua LLM
         sr.setRecommendation(similarity >= 0.2 ? "MAYBE" : "NO");
         sr.setBreakdownJson("{\"note\": \"CV khÃ´ng Ä‘áº¡t ngÆ°á»¡ng similarity cutoff, khÃ´ng Ä‘Æ°á»£c LLM Ä‘Ã¡nh giÃ¡ chi tiáº¿t.\"}");
         scoreResultRepository.save(sr);
@@ -565,5 +570,91 @@ public class BatchServiceImpl implements BatchService {
         if (filename == null) return "";
         int dotIndex = filename.lastIndexOf('.');
         return dotIndex >= 0 ? filename.substring(dotIndex + 1).toLowerCase() : "";
+    }
+
+    @Override
+    @Async
+    public void processSingleCvPipeline(Long cvFileId) {
+        try {
+            CvFile cvFile = cvFileRepository.findById(cvFileId)
+                    .orElseThrow(() -> new RuntimeException("CV File not found with id: " + cvFileId));
+            Job job = cvFile.getBatch().getJob();
+
+            log.info("=== BẮT ĐẦU PIPELINE AI (SINGLE CV) cho CV: {} ===", cvFile.getOriginalFilename());
+
+            // PHASE 1: TEXT PARSING
+            log.info("Phase 1/4 (Single CV): Parsing CV file...");
+            if (cvFile.getParsedText() == null || cvFile.getParsedText().isEmpty()) {
+                String text = cvParserService.parseText(cvFile.getStoragePath(), cvFile.getMimeType());
+                if (text == null || text.isEmpty()) {
+                    cvFile.setStatus(learning.spring.cvscreening.model.ProcessingStatus.FAILED);
+                    cvFile.setErrorMessage("Không thể trích xuất văn bản từ CV.");
+                    cvFileRepository.save(cvFile);
+                    throw new RuntimeException("Không thể trích xuất văn bản từ CV.");
+                }
+                cvFile.setParsedText(text);
+                cvFile.setStatus(learning.spring.cvscreening.model.ProcessingStatus.DONE);
+                cvFileRepository.save(cvFile);
+            }
+
+            // PHASE 2: EMBEDDING SIMILARITY
+            log.info("Phase 2/4 (Single CV): Embedding Similarity...");
+            String jdText = embeddingService.buildJdText(job.getTitle(), job.getJobDescription(), job.getCriteriaJson());
+            double[] jdVector = embeddingService.embed(jdText);
+            double[] cvVector = embeddingService.embed(cvFile.getParsedText());
+            double similarity = embeddingService.cosineSimilarity(jdVector, cvVector);
+            
+            log.info("Similarity cho CV {}: {}", cvFile.getOriginalFilename(), similarity);
+
+            double SIMILARITY_CUTOFF = 0.3;
+
+            if (similarity < SIMILARITY_CUTOFF) {
+                createEmbeddingOnlyCandidate(cvFile, similarity);
+                log.info("=== PIPELINE HOÀN TẤT (SINGLE CV): Bị lọc (EMBEDDING_ONLY) ===");
+                return;
+            }
+
+            // PHASE 3: LLM EVALUATION
+            log.info("Phase 3/4 (Single CV): LLM Evaluation...");
+            Map<String, Double> weights = parseCriteriaWeights(job.getCriteriaJson());
+
+            try {
+                JsonNode evaluation = llmEvaluationService.evaluateAndExtract(
+                        cvFile.getParsedText(), jdText, job.getCriteriaJson(), weights);
+
+                Candidate candidate = createOrGetCandidate(cvFile, evaluation);
+                computeHybridScoreAndSave(candidate, evaluation, weights, similarity);
+                
+                log.info("=== PIPELINE HOÀN TẤT (SINGLE CV) ===");
+                
+                // Notify HR
+                try {
+                    String title = "AI Đánh giá xong: " + candidate.getDisplayName();
+                    String message = "CV " + cvFile.getOriginalFilename() + " đã có kết quả điểm AI.";
+                    String link = "/candidates/" + candidate.getCandidateId();
+                    notificationService.createNotification(job.getOrganization().getOrganizationId(), title, message, link);
+                } catch (Exception e) {
+                    log.error("Failed to create notification", e);
+                }
+
+            } catch (Exception e) {
+                log.error("LLM failed cho CV {}: {}", cvFile.getOriginalFilename(), e.getMessage());
+                createFallbackCandidate(cvFile, similarity);
+            }
+
+        } catch (Exception e) {
+            log.error("Pipeline (Single CV) error: {}", e.getMessage(), e);
+            try {
+                java.util.Optional<learning.spring.cvscreening.model.CvFile> fileOpt = cvFileRepository.findById(cvFileId);
+                if (fileOpt.isPresent()) {
+                    learning.spring.cvscreening.model.CvFile f = fileOpt.get();
+                    f.setStatus(learning.spring.cvscreening.model.ProcessingStatus.FAILED);
+                    f.setErrorMessage(e.getMessage() != null ? e.getMessage() : "Unknown pipeline error");
+                    cvFileRepository.save(f);
+                }
+            } catch (Exception ex) {
+                log.error("Could not update CV File status to FAILED: {}", ex.getMessage());
+            }
+        }
     }
 }

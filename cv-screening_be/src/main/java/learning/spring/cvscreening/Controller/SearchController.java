@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api")
-@PreAuthorize("hasRole('ADMIN') or hasRole('HR')")
+@PreAuthorize("hasRole('ADMIN') or hasRole('HR') or hasRole('SUPER_ADMIN')")
 public class SearchController {
 
     @Autowired

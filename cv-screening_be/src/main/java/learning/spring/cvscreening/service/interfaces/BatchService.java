@@ -13,4 +13,5 @@ public interface BatchService {
     List<Batch> getByJobId(Long jobId);
     CvFile uploadFile(Long batchId, MultipartFile file) throws IOException;
     void processHybridPipeline(Long batchId);
+    void processSingleCvPipeline(Long cvFileId);
 }

@@ -15,4 +15,8 @@ public interface JobService {
     JobDTO updateJobQuota(Long jobId, Integer targetQuota);
     JobDTO cloneJob(Long jobId);
     void hardDeleteJob(Long jobId);
+
+    // Public portal methods (không cần auth)
+    JobResponse getPublicJobs(Integer pageNumber, Integer pageSize, String department, String sortBy, String sortOrder);
+    JobDTO getPublicJobById(Long jobId);
 }

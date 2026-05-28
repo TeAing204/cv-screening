@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.Instant;
 
@@ -17,6 +19,11 @@ public class Job {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long jobId;
+
+    @ManyToOne(optional = false)
+    @JoinColumn(name = "organization_id")
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private Organization organization;
 
     @Column(nullable = false)
     private String title;

@@ -1,8 +1,9 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
-import { MdArrowBack, MdCloudUpload, MdGroup, MdPsychology, MdEdit, MdMoreVert, MdLocationOn, MdCheckCircle, MdAutorenew, MdBolt, MdCheck, MdContentCopy, MdClose, MdSchool, MdWork, MdStar, MdTune } from 'react-icons/md'
+import { MdArrowBack, MdCloudUpload, MdGroup, MdPsychology, MdEdit, MdMoreVert, MdLocationOn, MdCheckCircle, MdAutorenew, MdBolt, MdCheck, MdContentCopy, MdClose, MdSchool, MdWork, MdStar, MdTune, MdFileDownload } from 'react-icons/md'
 import jobApi from '../api/jobApi'
 import StatusBadge from '../components/ui/StatusBadge'
+import ExportDialog from '../components/ui/ExportDialog'
 import toast from 'react-hot-toast'
 
 const EDUCATION_LABELS = {
@@ -23,6 +24,7 @@ export default function JobDetailPage() {
   const [newQuota, setNewQuota] = useState('')
   const [isEditingDescription, setIsEditingDescription] = useState(false)
   const [editDescription, setEditDescription] = useState('')
+  const [isExportDialogOpen, setIsExportDialogOpen] = useState(false)
 
   // Criteria editing state
   const [isEditingCriteria, setIsEditingCriteria] = useState(false)
@@ -226,7 +228,7 @@ export default function JobDetailPage() {
   return (
     <div className="p-8 max-w-7xl mx-auto w-full">
       {/* Page Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-base gap-4 mb-8">
+      <div className="flex flex-col gap-6 mb-8">
         <div>
           <button onClick={() => navigate('/')} className="flex items-center gap-2 text-[#137fec] mb-2 hover:underline text-sm font-semibold">
             <MdArrowBack /> Quay lại Danh sách
@@ -241,7 +243,7 @@ export default function JobDetailPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2 md:gap-3 mt-4 md:mt-0">
+        <div className="flex flex-wrap items-center gap-2 md:gap-3 w-full">
           <Link
             to={`/jobs/${id}/upload`}
             className="flex items-center gap-2 px-6 py-2.5 bg-[#137fec] text-white rounded-xl text-sm font-bold shadow-md shadow-blue-500/20 hover:bg-blue-600 hover:-translate-y-0.5 transition-all"
@@ -254,6 +256,12 @@ export default function JobDetailPage() {
           >
             <MdGroup size={20} /> Kết quả Gợi ý
           </Link>
+          <button
+            onClick={() => setIsExportDialogOpen(true)}
+            className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-bold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-all"
+          >
+            <MdFileDownload size={20} /> Xuất báo cáo
+          </button>
           <button 
             onClick={handleCloneJob}
             className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-sm font-bold shadow-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition-all"
@@ -661,6 +669,14 @@ export default function JobDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Export Dialog */}
+      <ExportDialog
+        isOpen={isExportDialogOpen}
+        onClose={() => setIsExportDialogOpen(false)}
+        jobId={id}
+        jobTitle={job?.title}
+      />
     </div>
   )
 }

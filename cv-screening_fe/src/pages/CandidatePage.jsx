@@ -80,6 +80,11 @@ export default function CandidatePage() {
               <div className="min-w-0">
                 <div className="flex items-center gap-3">
                   <h1 className="text-2xl font-black truncate text-slate-900 dark:text-white">{candidate.displayName}</h1>
+                  {candidate.source === 'APPLIED' && (
+                    <span className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded bg-green-100 text-green-700">
+                      TỪ PORTAL
+                    </span>
+                  )}
                   <span className={`px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded ${candidate.status === 'PASSED' ? 'bg-emerald-100 text-emerald-700' :
                     candidate.status === 'FAILED' ? 'bg-red-100 text-red-700' :
                       'bg-yellow-100 text-yellow-700'
@@ -147,9 +152,23 @@ export default function CandidatePage() {
                   <strong>Email:</strong> {candidate.email || bd?.candidateEmail || 'Chưa rõ'}
                 </div>
                 <div className="text-sm text-slate-600 dark:text-slate-400">
-                  <strong>SĐT:</strong> {bd?.candidatePhone || 'Chưa rõ'}
+                  <strong>SĐT:</strong> {candidate.phone || bd?.candidatePhone || 'Chưa rõ'}
                 </div>
+                {candidate.linkedin && (
+                  <div className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                    <strong>LinkedIn:</strong> <a href={candidate.linkedin} target="_blank" rel="noreferrer" className="text-[#137fec] hover:underline whitespace-nowrap overflow-hidden text-ellipsis block max-w-full">{candidate.linkedin}</a>
+                  </div>
+                )}
               </div>
+
+              {candidate.coverLetter && (
+                <div>
+                  <h4 className="text-xs font-bold uppercase tracking-widest text-slate-400 mb-2">Cover Letter</h4>
+                  <div className="text-sm text-slate-600 dark:text-slate-400 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-100 dark:border-slate-800 whitespace-pre-wrap max-h-40 overflow-y-auto custom-scrollbar">
+                    {candidate.coverLetter}
+                  </div>
+                </div>
+              )}
 
               {bd && (
                 <div>

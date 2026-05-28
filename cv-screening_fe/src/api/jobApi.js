@@ -1,8 +1,15 @@
 import axiosClient from './axiosClient'
 
 const jobApi = {
+  // === Admin Portal (yêu cầu đăng nhập) ===
+
+  // Lấy danh sách jobs của tenant (cả OPEN/CLOSED/PAUSED)
   getJobs: (params) =>
-    axiosClient.get('/public/jobs', { params }),
+    axiosClient.get('/admin/jobs', { params }),
+
+  // Lấy chi tiết 1 job theo admin (có tenant-scoping)
+  getJobById: (id) =>
+    axiosClient.get(`/admin/jobs/${id}`),
 
   createJob: (data) =>
     axiosClient.post('/admin/jobs', data),
@@ -21,9 +28,6 @@ const jobApi = {
 
   restoreJob: (id) =>
     axiosClient.patch(`/admin/jobs/${id}/restore`),
-
-  getJobById: (id) =>
-    axiosClient.get(`/public/jobs/${id}`),
 
   updateJobStatus: (id, status) =>
     axiosClient.patch(`/admin/jobs/${id}/status`, null, { params: { status } }),

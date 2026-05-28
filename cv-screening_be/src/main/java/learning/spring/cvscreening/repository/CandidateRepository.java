@@ -77,4 +77,63 @@ public interface CandidateRepository extends JpaRepository<Candidate, Long> {
                 ORDER BY day
             """)
     List<Object[]> countDailyCreatedSince(@Param("since") Instant since);
+
+    // === Tenant-scoped queries ===
+
+    @Query("""
+        SELECT COUNT(c) FROM Candidate c
+        JOIN c.cvFile cf
+        JOIN cf.batch b
+        JOIN b.job j
+        WHERE c.isDeleted = false AND j.organization.organizationId = :orgId
+    """)
+    long countByIsDeletedFalseAndOrgId(@Param("orgId") Long orgId);
+
+    @Query("""
+        SELECT COUNT(c) FROM Candidate c
+        JOIN c.cvFile cf
+        JOIN cf.batch b
+        JOIN b.job j
+        WHERE c.isDeleted = false AND c.status = :status AND j.organization.organizationId = :orgId
+    """)
+    long countByStatusAndIsDeletedFalseAndOrgId(@Param("status") DecisionStatus status, @Param("orgId") Long orgId);
+
+    @Query("""
+        SELECT c FROM Candidate c
+        JOIN c.cvFile cf
+        JOIN cf.batch b
+        JOIN b.job j
+        WHERE c.isDeleted = false
+          AND j.organization.organizationId = :orgId
+          AND (LOWER(c.displayName) LIKE LOWER(CONCAT('%', :q, '%'))
+               OR LOWER(c.email) LIKE LOWER(CONCAT('%', :q, '%')))
+        ORDER BY c.createdAt DESC
+    """)
+    List<Candidate> searchByKeywordAndOrgId(@Param("q") String keyword, @Param("orgId") Long orgId);
+
+    @Query("""
+        SELECT CAST(c.createdAt AS date) AS day, COUNT(c) AS cnt
+        FROM Candidate c
+        JOIN c.cvFile cf
+        JOIN cf.batch b
+        JOIN b.job j
+        WHERE c.isDeleted = false AND c.createdAt >= :since AND j.organization.organizationId = :orgId
+        GROUP BY CAST(c.createdAt AS date)
+        ORDER BY day
+    """)
+    List<Object[]> countDailyCreatedSinceAndOrgId(@Param("since") Instant since, @Param("orgId") Long orgId);
+
+    // === Export (no pagination) ===
+
+    @Query("""
+        SELECT c FROM Candidate c
+        JOIN ScoreResult sr ON sr.candidate = c
+        WHERE sr.job.jobId = :jobId
+          AND c.isDeleted = false
+          AND (:status IS NULL OR c.status = :status)
+        ORDER BY sr.totalScore DESC
+    """)
+    List<Candidate> findAllByJobForExport(
+            @Param("jobId") Long jobId,
+            @Param("status") DecisionStatus status);
 }

@@ -7,6 +7,9 @@ const authApi = {
   signup: (data) =>
     axiosClient.post('/auth/signup', data),
 
+  registerBusiness: (data) =>
+    axiosClient.post('/auth/signup-business', data),
+
   signout: () =>
     axiosClient.post('/auth/signout'),
 
@@ -20,9 +23,12 @@ const authApi = {
   resetPassword: (data) =>
     axiosClient.post('/auth/reset-password', data),
 
-  // Email Verification
-  verifyEmail: (token) =>
-    axiosClient.get(`/auth/verify?token=${token}`),
+  // Email Verification - OTP based
+  verifyEmail: (email, code) =>
+    axiosClient.post('/auth/verify', { email, code }),
+
+  resendCode: (email) =>
+    axiosClient.post('/auth/resend-code', { email }),
 }
 
 export default authApi

@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import VerifyEmailPage from './pages/VerifyEmailPage'
+import SignupBusinessPage from './pages/SignupBusinessPage'
 import HomePage from './pages/HomePage'
 import CreateJobPage from './pages/CreateJobPage'
 import JobDetailPage from './pages/JobDetailPage'
@@ -23,9 +24,21 @@ import AdminUsersPage from './pages/AdminUsersPage'
 import DashboardPage from './pages/DashboardPage'
 import SendEmailPage from './pages/SendEmailPage'
 
+import SuperAdminOrganizationsPage from './pages/SuperAdminOrganizationsPage'
+import SuperAdminDashboardPage from './pages/SuperAdminDashboardPage'
+import SuperAdminUsersPage from './pages/SuperAdminUsersPage'
+import ForceChangePasswordPage from './pages/ForceChangePasswordPage'
+
+// Public Pages (Candidate-facing)
+import PublicJobListPage from './pages/PublicJobListPage'
+import PublicJobDetailPage from './pages/PublicJobDetailPage'
+import PublicApplyJobPage from './pages/PublicApplyJobPage'
+
+
 // Protected Route: chỉ cho phép truy cập khi đã đăng nhập
+// Nếu mustChangePassword=true → redirect /force-change-password
 function ProtectedRoute() {
-  const { isLoggedIn, loading } = useSelector((state) => state.auth)
+  const { isLoggedIn, loading, user } = useSelector((state) => state.auth)
 
   if (loading) {
     return (
@@ -38,14 +51,37 @@ function ProtectedRoute() {
     )
   }
 
-  return isLoggedIn ? <Outlet /> : <Navigate to="/login" replace />
+  if (!isLoggedIn) return <Navigate to="/login" replace />
+  if (user?.mustChangePassword) return <Navigate to="/force-change-password" replace />
+  return <Outlet />
 }
 
-// Admin Route: chỉ cho phép ROLE_ADMIN
+// Admin Route: chỉ cho phép ROLE_ADMIN hoặc ROLE_SUPER_ADMIN
 function AdminRoute() {
   const { user } = useSelector((state) => state.auth)
-  const isAdmin = user?.roles?.includes('ROLE_ADMIN')
+  const isAdmin = user?.roles?.includes('ROLE_ADMIN') || user?.roles?.includes('ROLE_SUPER_ADMIN')
   return isAdmin ? <Outlet /> : <Navigate to="/" replace />
+}
+
+// Super Admin Home: redirect về trang tổ chức thay vì trang job
+function SuperAdminIndex() {
+  const { user } = useSelector((state) => state.auth)
+  const isSuperAdmin = user?.roles?.includes('ROLE_SUPER_ADMIN')
+  return isSuperAdmin ? <Navigate to="/super-admin/organizations" replace /> : <HomePage />
+}
+
+// Super Admin Dashboard: redirect về dashboard riêng của super admin
+function SuperAdminDashboardRedirect() {
+  const { user } = useSelector((state) => state.auth)
+  const isSuperAdmin = user?.roles?.includes('ROLE_SUPER_ADMIN')
+  return isSuperAdmin ? <Navigate to="/super-admin/dashboard" replace /> : <DashboardPage />
+}
+
+// Super Admin Route: chỉ cho phép ROLE_SUPER_ADMIN
+function SuperAdminRoute() {
+  const { user } = useSelector((state) => state.auth)
+  const isSuperAdmin = user?.roles?.includes('ROLE_SUPER_ADMIN')
+  return isSuperAdmin ? <Outlet /> : <Navigate to="/" replace />
 }
 
 export default function App() {
@@ -85,12 +121,19 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/signup-business" element={<SignupBusinessPage />} />
+        <Route path="/force-change-password" element={<ForceChangePasswordPage />} />
+
+        {/* Public Careers Portal */}
+        <Route path="/careers" element={<PublicJobListPage />} />
+        <Route path="/careers/:id" element={<PublicJobDetailPage />} />
+        <Route path="/careers/:id/apply" element={<PublicApplyJobPage />} />
 
         {/* Protected routes */}
         <Route element={<ProtectedRoute />}>
           <Route element={<Layout />}>
-            <Route index element={<HomePage />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route index element={<SuperAdminIndex />} />
+            <Route path="/dashboard" element={<SuperAdminDashboardRedirect />} />
             <Route path="/jobs/create" element={<CreateJobPage />} />
             <Route path="/jobs/:id" element={<JobDetailPage />} />
             <Route path="/jobs/:id/upload" element={<UploadPage />} />
@@ -103,6 +146,12 @@ export default function App() {
             {/* Admin routes */}
             <Route element={<AdminRoute />}>
               <Route path="/admin/users" element={<AdminUsersPage />} />
+            </Route>
+            {/* Super Admin routes */}
+            <Route element={<SuperAdminRoute />}>
+              <Route path="/super-admin/organizations" element={<SuperAdminOrganizationsPage />} />
+              <Route path="/super-admin/dashboard" element={<SuperAdminDashboardPage />} />
+              <Route path="/super-admin/users" element={<SuperAdminUsersPage />} />
             </Route>
           </Route>
         </Route>

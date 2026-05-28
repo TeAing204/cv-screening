@@ -9,10 +9,9 @@ import learning.spring.cvscreening.payload.SendEmailRequest;
 import learning.spring.cvscreening.repository.CandidateRepository;
 import learning.spring.cvscreening.repository.EmailTemplateRepository;
 import learning.spring.cvscreening.repository.JobRepository;
-import learning.spring.cvscreening.model.Candidate;
-import learning.spring.cvscreening.model.EmailTemplate;
-import learning.spring.cvscreening.model.EmailTemplateType;
-import learning.spring.cvscreening.model.Job;
+import learning.spring.cvscreening.repository.OrganizationRepository;
+import learning.spring.cvscreening.model.*;
+import learning.spring.cvscreening.security.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,9 +38,16 @@ public class EmailTemplateServiceImpl implements EmailTemplateService {
     @Autowired
     private EmailService emailService;
 
+    @Autowired
+    private OrganizationRepository organizationRepository;
+
     @Override
     public List<EmailTemplateDTO> getAllTemplates() {
-        return templateRepository.findAll().stream()
+        Long orgId = TenantContext.getCurrentOrganizationId();
+        List<EmailTemplate> templates = orgId != null
+                ? templateRepository.findByOrganizationOrganizationId(orgId)
+                : templateRepository.findAll();
+        return templates.stream()
                 .map(this::toDTO)
                 .collect(Collectors.toList());
     }
@@ -49,20 +55,20 @@ public class EmailTemplateServiceImpl implements EmailTemplateService {
     @Override
     public EmailTemplateDTO getTemplateById(Long id) {
         EmailTemplate template = templateRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("KhÃ´ng tÃ¬m tháº¥y máº«u thÆ° vá»›i ID: " + id));
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy mẫu thư với ID: " + id));
         return toDTO(template);
     }
 
     /**
-     * Gá»­i email hÃ ng loáº¡t cho danh sÃ¡ch á»©ng viÃªn
+     * Gửi email hàng loạt cho danh sách ứng viên
      */
     @Override
     public int sendBulkEmail(SendEmailRequest request, Long jobId) {
         EmailTemplate template = templateRepository.findById(request.getTemplateId())
-                .orElseThrow(() -> new RuntimeException("KhÃ´ng tÃ¬m tháº¥y máº«u thÆ°"));
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy mẫu thư"));
 
         Job job = jobRepository.findById(jobId)
-                .orElseThrow(() -> new RuntimeException("KhÃ´ng tÃ¬m tháº¥y vá»‹ trÃ­ tuyá»ƒn dá»¥ng"));
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy vị trí tuyển dụng"));
 
         String subject = (request.getCustomSubject() != null && !request.getCustomSubject().isBlank())
                 ? request.getCustomSubject()
@@ -77,7 +83,7 @@ public class EmailTemplateServiceImpl implements EmailTemplateService {
 
         for (Candidate candidate : candidates) {
             if (candidate.getEmail() == null || candidate.getEmail().isBlank()) {
-                log.warn("Bá» qua á»©ng viÃªn {} - khÃ´ng cÃ³ email", candidate.getDisplayName());
+                log.warn("Bỏ qua ứng viên {} - không có email", candidate.getDisplayName());
                 continue;
             }
             try {
@@ -86,9 +92,9 @@ public class EmailTemplateServiceImpl implements EmailTemplateService {
                 String fullHtml = wrapInEmailLayout(renderedBody, renderedSubject);
                 emailService.sendCandidateEmail(candidate.getEmail(), renderedSubject, fullHtml);
                 sentCount++;
-                log.info("ÄÃ£ gá»­i email cho {} ({})", candidate.getDisplayName(), candidate.getEmail());
+                log.info("Đã gửi email cho {} ({})", candidate.getDisplayName(), candidate.getEmail());
             } catch (Exception e) {
-                log.error("Lá»—i gá»­i email cho {} ({}) : {}", candidate.getDisplayName(), candidate.getEmail(), e.getMessage());
+                log.error("Lỗi gửi email cho {} ({}) : {}", candidate.getDisplayName(), candidate.getEmail(), e.getMessage());
             }
         }
         return sentCount;
@@ -105,7 +111,7 @@ public class EmailTemplateServiceImpl implements EmailTemplateService {
     }
 
     /**
-     * Bá»c body email trong layout HTML Ä‘áº¹p (cÃ¹ng style vá»›i reset password / verify email)
+     * Bọc body email trong layout HTML đẹp (cùng style với reset password / verify email)
      */
     private String wrapInEmailLayout(String body, String title) {
         return """
@@ -127,7 +133,7 @@ public class EmailTemplateServiceImpl implements EmailTemplateService {
               </td></tr>
               <!-- Footer -->
               <tr><td style="background:#f8fafc;padding:20px 40px;text-align:center;border-top:1px solid #e2e8f0;">
-                <p style="margin:0;color:#94a3b8;font-size:12px;">Â© 2026 ATS AI â€” CV Screening System</p>
+                <p style="margin:0;color:#94a3b8;font-size:12px;">© 2026 ATS AI — CV Screening System</p>
               </td></tr>
             </table>
             </td></tr></table>
@@ -143,92 +149,111 @@ public class EmailTemplateServiceImpl implements EmailTemplateService {
         if (templateRepository.count() > 0) return;
         log.info("Seeding default email templates...");
 
+        // Lấy Organization mặc định để gắn vào templates
+        Organization defaultOrg = organizationRepository.findBySlug("default").orElse(null);
+        if (defaultOrg == null) {
+            log.warn("Chưa có Organization mặc định, bỏ qua seed templates");
+            return;
+        }
+
+        seedTemplatesForOrganization(defaultOrg);
+    }
+
+    @Override
+    public void seedTemplatesForOrganization(Organization org) {
+        if (org == null) return;
+        log.info("Seeding default email templates for organization: {}", org.getName());
+
         List<EmailTemplate> defaults = new ArrayList<>();
 
-        // 1. Test ká»¹ thuáº­t
+        // 1. Test kỹ thuật
         EmailTemplate techTest = new EmailTemplate();
-        techTest.setName("Má»i Test Ká»¹ thuáº­t");
-        techTest.setSubject("[{companyName}] ThÆ° má»i lÃ m bÃ i test ká»¹ thuáº­t - Vá»‹ trÃ­ {jobTitle}");
+        techTest.setOrganization(org);
+        techTest.setName("Mời Test Kỹ thuật");
+        techTest.setSubject("[{companyName}] Thư mời làm bài test kỹ thuật - Vị trí {jobTitle}");
         techTest.setType(EmailTemplateType.TECHNICAL_TEST);
         techTest.setBody("""
-            <p>Xin chÃ o <strong>{candidateName}</strong>,</p>
-            <p>Cáº£m Æ¡n báº¡n Ä‘Ã£ á»©ng tuyá»ƒn vá»‹ trÃ­ <strong>{jobTitle}</strong> táº¡i <strong>{companyName}</strong>.</p>
-            <p>Sau khi xem xÃ©t há»“ sÆ¡ cá»§a báº¡n, chÃºng tÃ´i ráº¥t áº¥n tÆ°á»£ng vÃ  muá»‘n má»i báº¡n tham gia <strong>bÃ i test ká»¹ thuáº­t online</strong> nhÆ° bÆ°á»›c tiáº¿p theo trong quy trÃ¬nh tuyá»ƒn dá»¥ng.</p>
-            <p><strong>ðŸ“‹ ThÃ´ng tin chi tiáº¿t:</strong></p>
+            <p>Xin chào <strong>{candidateName}</strong>,</p>
+            <p>Cảm ơn bạn đã ứng tuyển vị trí <strong>{jobTitle}</strong> tại <strong>{companyName}</strong>.</p>
+            <p>Sau khi xem xét hồ sơ của bạn, chúng tôi rất ấn tượng và muốn mời bạn tham gia <strong>bài test kỹ thuật online</strong> như bước tiếp theo trong quy trình tuyển dụng.</p>
+            <p><strong>📋 Thông tin chi tiết:</strong></p>
             <ul style="color:#334155;">
-              <li>Thá»i gian: 60 - 90 phÃºt</li>
-              <li>HÃ¬nh thá»©c: LÃ m bÃ i online</li>
-              <li>Háº¡n ná»™p: Trong vÃ²ng 3 ngÃ y ká»ƒ tá»« khi nháº­n email</li>
+              <li>Thời gian: 60 - 90 phút</li>
+              <li>Hình thức: Làm bài online</li>
+              <li>Hạn nộp: Trong vòng 3 ngày kể từ khi nhận email</li>
             </ul>
-            <p>Link bÃ i test vÃ  hÆ°á»›ng dáº«n chi tiáº¿t sáº½ Ä‘Æ°á»£c gá»­i trong email tiáº¿p theo.</p>
-            <p>Náº¿u báº¡n cÃ³ báº¥t ká»³ cÃ¢u há»i nÃ o, Ä‘á»«ng ngáº¡i liÃªn há»‡ vá»›i chÃºng tÃ´i.</p>
-            <p>TrÃ¢n trá»ng,<br/><strong>Äá»™i ngÅ© Tuyá»ƒn dá»¥ng {companyName}</strong></p>
+            <p>Link bài test và hướng dẫn chi tiết sẽ được gửi trong email tiếp theo.</p>
+            <p>Nếu bạn có bất kỳ câu hỏi nào, đừng ngại liên hệ với chúng tôi.</p>
+            <p>Trân trọng,<br/><strong>Đội ngũ Tuyển dụng {companyName}</strong></p>
             """);
         defaults.add(techTest);
 
-        // 2. Phá»ng váº¥n
+        // 2. Phỏng vấn
         EmailTemplate interview = new EmailTemplate();
-        interview.setName("Má»i Phá»ng váº¥n");
-        interview.setSubject("[{companyName}] ThÆ° má»i phá»ng váº¥n - Vá»‹ trÃ­ {jobTitle}");
+        interview.setOrganization(org);
+        interview.setName("Mời Phỏng vấn");
+        interview.setSubject("[{companyName}] Thư mời phỏng vấn - Vị trí {jobTitle}");
         interview.setType(EmailTemplateType.INTERVIEW);
         interview.setBody("""
-            <p>Xin chÃ o <strong>{candidateName}</strong>,</p>
-            <p>ChÃºng tÃ´i ráº¥t vui thÃ´ng bÃ¡o ráº±ng há»“ sÆ¡ cá»§a báº¡n Ä‘Ã£ vÆ°á»£t qua vÃ²ng sÃ ng lá»c cho vá»‹ trÃ­ <strong>{jobTitle}</strong> táº¡i <strong>{companyName}</strong>.</p>
-            <p>ChÃºng tÃ´i muá»‘n má»i báº¡n tham gia <strong>buá»•i phá»ng váº¥n</strong> vá»›i Ä‘á»™i ngÅ© tuyá»ƒn dá»¥ng:</p>
-            <p><strong>ðŸ“… ThÃ´ng tin phá»ng váº¥n:</strong></p>
+            <p>Xin chào <strong>{candidateName}</strong>,</p>
+            <p>Chúng tôi rất vui thông báo rằng hồ sơ của bạn đã vượt qua vòng sàng lọc cho vị trí <strong>{jobTitle}</strong> tại <strong>{companyName}</strong>.</p>
+            <p>Chúng tôi muốn mời bạn tham gia <strong>buổi phỏng vấn</strong> với đội ngũ tuyển dụng:</p>
+            <p><strong>📅 Thông tin phỏng vấn:</strong></p>
             <ul style="color:#334155;">
-              <li>Thá»i gian: [Vui lÃ²ng cáº­p nháº­t]</li>
-              <li>HÃ¬nh thá»©c: Online qua Google Meet / Zoom</li>
-              <li>Thá»i lÆ°á»£ng: 30 - 45 phÃºt</li>
+              <li>Thời gian: [Vui lòng cập nhật]</li>
+              <li>Hình thức: Online qua Google Meet / Zoom</li>
+              <li>Thời lượng: 30 - 45 phút</li>
             </ul>
-            <p>Vui lÃ²ng xÃ¡c nháº­n tham gia báº±ng cÃ¡ch pháº£n há»“i email nÃ y.</p>
-            <p>TrÃ¢n trá»ng,<br/><strong>Äá»™i ngÅ© Tuyá»ƒn dá»¥ng {companyName}</strong></p>
+            <p>Vui lòng xác nhận tham gia bằng cách phản hồi email này.</p>
+            <p>Trân trọng,<br/><strong>Đội ngũ Tuyển dụng {companyName}</strong></p>
             """);
         defaults.add(interview);
 
-        // 3. Phá»ng váº¥n VÄƒn hÃ³a
+        // 3. Phỏng vấn Văn hóa
         EmailTemplate cultureFit = new EmailTemplate();
-        cultureFit.setName("Phá»ng váº¥n ÄÃ¡nh giÃ¡ VÄƒn hÃ³a");
-        cultureFit.setSubject("[{companyName}] Phá»ng váº¥n Ä‘Ã¡nh giÃ¡ má»©c Ä‘á»™ phÃ¹ há»£p - {jobTitle}");
+        cultureFit.setOrganization(org);
+        cultureFit.setName("Phỏng vấn Đánh giá Văn hóa");
+        cultureFit.setSubject("[{companyName}] Phỏng vấn đánh giá mức độ phù hợp - {jobTitle}");
         cultureFit.setType(EmailTemplateType.CULTURE_FIT);
         cultureFit.setBody("""
-            <p>Xin chÃ o <strong>{candidateName}</strong>,</p>
-            <p>ChÃºc má»«ng báº¡n Ä‘Ã£ hoÃ n thÃ nh xuáº¥t sáº¯c vÃ²ng phá»ng váº¥n ká»¹ thuáº­t cho vá»‹ trÃ­ <strong>{jobTitle}</strong>!</p>
-            <p>BÆ°á»›c tiáº¿p theo, chÃºng tÃ´i muá»‘n má»i báº¡n tham gia buá»•i <strong>phá»ng váº¥n Ä‘Ã¡nh giÃ¡ má»©c Ä‘á»™ phÃ¹ há»£p vÄƒn hÃ³a</strong> vá»›i team:</p>
-            <p><strong>ðŸ¤ ThÃ´ng tin:</strong></p>
+            <p>Xin chào <strong>{candidateName}</strong>,</p>
+            <p>Chúc mừng bạn đã hoàn thành xuất sắc vòng phỏng vấn kỹ thuật cho vị trí <strong>{jobTitle}</strong>!</p>
+            <p>Bước tiếp theo, chúng tôi muốn mời bạn tham gia buổi <strong>phỏng vấn đánh giá mức độ phù hợp văn hóa</strong> với team:</p>
+            <p><strong>🤝 Thông tin:</strong></p>
             <ul style="color:#334155;">
-              <li>Thá»i gian: [Vui lÃ²ng cáº­p nháº­t]</li>
-              <li>NgÆ°á»i phá»ng váº¥n: Team Lead / Manager</li>
-              <li>Thá»i lÆ°á»£ng: 30 phÃºt</li>
+              <li>Thời gian: [Vui lòng cập nhật]</li>
+              <li>Người phỏng vấn: Team Lead / Manager</li>
+              <li>Thời lượng: 30 phút</li>
             </ul>
-            <p>Buá»•i trÃ² chuyá»‡n nÃ y giÃºp cáº£ hai bÃªn hiá»ƒu rÃµ hÆ¡n vá» mÃ´i trÆ°á»ng lÃ m viá»‡c vÃ  sá»± phÃ¹ há»£p láº«n nhau.</p>
-            <p>TrÃ¢n trá»ng,<br/><strong>Äá»™i ngÅ© Tuyá»ƒn dá»¥ng {companyName}</strong></p>
+            <p>Buổi trò chuyện này giúp cả hai bên hiểu rõ hơn về môi trường làm việc và sự phù hợp lẫn nhau.</p>
+            <p>Trân trọng,<br/><strong>Đội ngũ Tuyển dụng {companyName}</strong></p>
             """);
         defaults.add(cultureFit);
 
-        // 4. VÃ²ng cuá»‘i
+        // 4. Vòng cuối
         EmailTemplate finalRound = new EmailTemplate();
-        finalRound.setName("Phá»ng váº¥n VÃ²ng cuá»‘i");
-        finalRound.setSubject("[{companyName}] ThÆ° má»i phá»ng váº¥n vÃ²ng cuá»‘i - {jobTitle}");
+        finalRound.setOrganization(org);
+        finalRound.setName("Phỏng vấn Vòng cuối");
+        finalRound.setSubject("[{companyName}] Thư mời phỏng vấn vòng cuối - {jobTitle}");
         finalRound.setType(EmailTemplateType.FINAL_ROUND);
         finalRound.setBody("""
-            <p>Xin chÃ o <strong>{candidateName}</strong>,</p>
-            <p>Thay máº·t <strong>{companyName}</strong>, chÃºng tÃ´i xin chÃºc má»«ng báº¡n Ä‘Ã£ vÆ°á»£t qua cÃ¡c vÃ²ng trÆ°á»›c Ä‘Ã³ xuáº¥t sáº¯c!</p>
-            <p>ChÃºng tÃ´i trÃ¢n trá»ng má»i báº¡n tham gia <strong>phá»ng váº¥n vÃ²ng cuá»‘i</strong> cho vá»‹ trÃ­ <strong>{jobTitle}</strong>:</p>
-            <p><strong>ðŸ¢ ThÃ´ng tin:</strong></p>
+            <p>Xin chào <strong>{candidateName}</strong>,</p>
+            <p>Thay mặt <strong>{companyName}</strong>, chúng tôi xin chúc mừng bạn đã vượt qua các vòng trước đó xuất sắc!</p>
+            <p>Chúng tôi trân trọng mời bạn tham gia <strong>phỏng vấn vòng cuối</strong> cho vị trí <strong>{jobTitle}</strong>:</p>
+            <p><strong>🏢 Thông tin:</strong></p>
             <ul style="color:#334155;">
-              <li>Thá»i gian: [Vui lÃ²ng cáº­p nháº­t]</li>
-              <li>Äá»‹a Ä‘iá»ƒm: VÄƒn phÃ²ng {companyName}</li>
-              <li>NgÆ°á»i phá»ng váº¥n: Ban GiÃ¡m Ä‘á»‘c</li>
-              <li>Thá»i lÆ°á»£ng: 45 - 60 phÃºt</li>
+              <li>Thời gian: [Vui lòng cập nhật]</li>
+              <li>Địa điểm: Văn phòng {companyName}</li>
+              <li>Người phỏng vấn: Ban Giám đốc</li>
+              <li>Thời lượng: 45 - 60 phút</li>
             </ul>
-            <p>Vui lÃ²ng mang theo CMND/CCCD vÃ  cÃ¡c giáº¥y tá» liÃªn quan.</p>
-            <p>ChÃºng tÃ´i ráº¥t mong Ä‘Æ°á»£c gáº·p báº¡n!</p>
-            <p>TrÃ¢n trá»ng,<br/><strong>Äá»™i ngÅ© Tuyá»ƒn dá»¥ng {companyName}</strong></p>
+            <p>Vui lòng mang theo CMND/CCCD và các giấy tờ liên quan.</p>
+            <p>Chúng tôi rất mong được gặp bạn!</p>
+            <p>Trân trọng,<br/><strong>Đội ngũ Tuyển dụng {companyName}</strong></p>
             """);
         defaults.add(finalRound);
 
         templateRepository.saveAll(defaults);
-        log.info("ÄÃ£ táº¡o {} máº«u thÆ° email máº·c Ä‘á»‹nh", defaults.size());
+        log.info("Đã tạo {} mẫu thư email mặc định cho {}", defaults.size(), org.getName());
     }
 }

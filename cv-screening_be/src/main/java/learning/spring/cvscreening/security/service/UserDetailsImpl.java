@@ -14,6 +14,9 @@ public class UserDetailsImpl implements UserDetails {
     private Long id;
     private String username;
     private String email;
+    private Long organizationId;
+    private String organizationName;
+    private boolean mustChangePassword;
 
     @JsonIgnore
     private String password;
@@ -24,12 +27,17 @@ public class UserDetailsImpl implements UserDetails {
 
     public UserDetailsImpl(Long id, String username, String email,
                            String password, boolean enabled,
+                           Long organizationId, String organizationName,
+                           boolean mustChangePassword,
                            Collection<? extends GrantedAuthority> authorities) {
         this.id = id;
         this.username = username;
         this.email = email;
         this.password = password;
         this.enabled = enabled;
+        this.organizationId = organizationId;
+        this.organizationName = organizationName;
+        this.mustChangePassword = mustChangePassword;
         this.authorities = authorities;
     }
 
@@ -37,18 +45,28 @@ public class UserDetailsImpl implements UserDetails {
         List<GrantedAuthority> authorities = user.getRoles().stream()
                 .map(role -> new SimpleGrantedAuthority(role.getRoleName().name()))
                 .collect(Collectors.toList());
+
+        Long orgId = user.getOrganization() != null ? user.getOrganization().getOrganizationId() : null;
+        String orgName = user.getOrganization() != null ? user.getOrganization().getName() : null;
+
         return new UserDetailsImpl(
                 user.getUserId(),
                 user.getUsername(),
                 user.getEmail(),
                 user.getPassword(),
                 user.isEnabled(),
+                orgId,
+                orgName,
+                Boolean.TRUE.equals(user.getMustChangePassword()),
                 authorities
         );
     }
 
     public Long getId() { return id; }
     public String getEmail() { return email; }
+    public Long getOrganizationId() { return organizationId; }
+    public String getOrganizationName() { return organizationName; }
+    public boolean isMustChangePassword() { return mustChangePassword; }
 
     @Override public String getUsername() { return username; }
     @Override public String getPassword() { return password; }

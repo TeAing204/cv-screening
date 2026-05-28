@@ -39,13 +39,14 @@ public class LlmEvaluationServiceImpl implements LlmEvaluationService {
 
     /**
      * LLM Evaluation: Evaluate CV against Job Description (cÃ³ retry logic)
+     * LLM Evaluation: Evaluate CV against Job Description (có retry logic)
      */
     @Override
     public JsonNode evaluateAndExtract(String cvText, String jdText, String criteriaJson, Map<String, Double> weights) {
         if (cvText == null || cvText.isBlank()) return createEmptyEvaluation();
 
         String systemInstruction = buildSystemPrompt(jdText, criteriaJson, weights);
-        String promptText = "ÄÃ¢y lÃ  ná»™i dung CV cáº§n Ä‘Ã¡nh giÃ¡:\n\n" + cvText;
+        String promptText = "Đây là nội dung CV cần đánh giá:\n\n" + cvText;
         String jsonPayload = buildGeminiPayload(systemInstruction, promptText);
 
         String url = String.format("https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
@@ -74,7 +75,7 @@ public class LlmEvaluationServiceImpl implements LlmEvaluationService {
                         log.warn("LLM returned invalid JSON, attempt {}", attempt + 1);
                     }
 
-                    // Náº¿u response khÃ´ng há»£p lá»‡, retry
+                    // Nếu response không hợp lệ, retry
                     if (attempt < MAX_RETRIES) {
                         log.warn("Invalid LLM response, retry {}/{}", attempt + 1, MAX_RETRIES);
                         Thread.sleep((attempt + 1) * 3000L);
@@ -116,9 +117,9 @@ public class LlmEvaluationServiceImpl implements LlmEvaluationService {
     }
 
     private String buildSystemPrompt(String jdText, String criteriaJson, Map<String, Double> weights) {
-        return "Báº¡n lÃ  má»™t chuyÃªn gia Tuyá»ƒn dá»¥ng NhÃ¢n sá»± (Recruiter) giÃ u kinh nghiá»‡m táº¡i má»™t cÃ´ng ty pháº§n má»m. " +
-               "CÃ´ng ty tuyá»ƒn dá»¥ng cÃ¡c vá»‹ trÃ­ Ä‘a dáº¡ng: IT Developer, Tester/QA, Business Analyst, Marketing, Designer, DevOps, Data Analyst, v.v.\n\n" +
-               "Nhiá»‡m vá»¥: Äá»c CV á»©ng viÃªn vÃ  Ä‘Ã¡nh giÃ¡ má»©c Ä‘á»™ phÃ¹ há»£p vá»›i Job Description (JD) bÃªn dÆ°á»›i.\n\n" +
+        return "Bạn là một chuyên gia Tuyển dụng Nhân sự (Recruiter) giàu kinh nghiệm tại một công ty phần mềm. " +
+               "Công ty tuyển dụng các vị trí đa dạng: IT Developer, Tester/QA, Business Analyst, Marketing, Designer, DevOps, Data Analyst, v.v.\n\n" +
+               "Nhiệm vụ: Đọc CV ứng viên và đánh giá mức độ phù hợp với Job Description (JD) bên dưới.\n\n" +
                "=== JOB DESCRIPTION ===\n" +
                jdText + "\n\n" +
                "=== CRITERIA CONFIG (JSON) ===\n" +
@@ -128,51 +129,51 @@ public class LlmEvaluationServiceImpl implements LlmEvaluationService {
                        weights.getOrDefault("skills", 0.5) * 100,
                        weights.getOrDefault("experience", 0.3) * 100,
                        weights.getOrDefault("education", 0.2) * 100) +
-               "=== HÆ¯á»šNG DáºªN CHáº¤M ÄIá»‚M ===\n" +
-               "Äiá»ƒm tá»« 0 Ä‘áº¿n 100 cho má»—i má»¥c. ÄÃ¡nh giÃ¡ kháº¯t khe nhÆ°ng cÃ´ng báº±ng:\n\n" +
-               "Skills Score (Ká»¹ nÄƒng):\n" +
-               "- 80-100: CÃ³ háº§u háº¿t Required Skills, cÃ³ cáº£ Nice-to-Have\n" +
-               "- 60-79: CÃ³ pháº§n lá»›n Required Skills (>70%)\n" +
-               "- 40-59: CÃ³ khoáº£ng má»™t ná»­a Required Skills\n" +
-               "- 20-39: Thiáº¿u nhiá»u Required Skills quan trá»ng\n" +
-               "- 0-19: Gáº§n nhÆ° khÃ´ng cÃ³ Required Skills nÃ o\n\n" +
-               "Exp Score (Kinh nghiá»‡m):\n" +
-               "- 80-100: VÆ°á»£t sá»‘ nÄƒm tá»‘i thiá»ƒu, cÃ³ kinh nghiá»‡m liÃªn quan trá»±c tiáº¿p\n" +
-               "- 60-79: Äáº¡t sá»‘ nÄƒm tá»‘i thiá»ƒu, kinh nghiá»‡m phÃ¹ há»£p\n" +
-               "- 40-59: Gáº§n Ä‘áº¡t sá»‘ nÄƒm tá»‘i thiá»ƒu hoáº·c kinh nghiá»‡m á»Ÿ lÄ©nh vá»±c lÃ¢n cáº­n\n" +
-               "- 20-39: Kinh nghiá»‡m Ã­t hoáº·c khÃ´ng liÃªn quan\n" +
-               "- 0-19: KhÃ´ng cÃ³ kinh nghiá»‡m Ä‘Ã¡ng ká»ƒ\n\n" +
-               "Edu Score (Há»c váº¥n):\n" +
-               "- 80-100: Báº±ng cáº¥p phÃ¹ há»£p hoáº·c cao hÆ¡n yÃªu cáº§u\n" +
-               "- 60-79: Báº±ng cáº¥p liÃªn quan nhÆ°ng khÃ´ng chÃ­nh xÃ¡c ngÃ nh\n" +
-               "- 40-59: CÃ³ báº±ng cáº¥p nhÆ°ng ngÃ nh khÃ¡c\n" +
-               "- 0-39: KhÃ´ng Ä‘áº¡t yÃªu cáº§u há»c váº¥n\n\n" +
+               "=== HƯỚNG DẪN CHẤM ĐIỂM ===\n" +
+               "Điểm từ 0 đến 100 cho mỗi mục. Đánh giá khắt khe nhưng công bằng:\n\n" +
+               "Skills Score (Kỹ năng):\n" +
+               "- 80-100: Có hầu hết Required Skills, có cả Nice-to-Have\n" +
+               "- 60-79: Có phần lớn Required Skills (>70%)\n" +
+               "- 40-59: Có khoảng một nửa Required Skills\n" +
+               "- 20-39: Thiếu nhiều Required Skills quan trọng\n" +
+               "- 0-19: Gần như không có Required Skills nào\n\n" +
+               "Exp Score (Kinh nghiệm):\n" +
+               "- 80-100: Vượt số năm tối thiểu, có kinh nghiệm liên quan trực tiếp\n" +
+               "- 60-79: Đạt số năm tối thiểu, kinh nghiệm phù hợp\n" +
+               "- 40-59: Gần đạt số năm tối thiểu hoặc kinh nghiệm ở lĩnh vực lân cận\n" +
+               "- 20-39: Kinh nghiệm ít hoặc không liên quan\n" +
+               "- 0-19: Không có kinh nghiệm đáng kể\n\n" +
+               "Edu Score (Học vấn):\n" +
+               "- 80-100: Bằng cấp phù hợp hoặc cao hơn yêu cầu\n" +
+               "- 60-79: Bằng cấp liên quan nhưng không chính xác ngành\n" +
+               "- 40-59: Có bằng cấp nhưng ngành khác\n" +
+               "- 0-39: Không đạt yêu cầu học vấn\n\n" +
                "Recommendation:\n" +
-               "- STRONG_YES: á»¨ng viÃªn xuáº¥t sáº¯c, nÃªn phá»ng váº¥n ngay (totalScore >= 80)\n" +
-               "- YES: á»¨ng viÃªn tá»‘t, nÃªn phá»ng váº¥n (totalScore 65-79)\n" +
-               "- MAYBE: CÃ³ tiá»m nÄƒng, cÃ¢n nháº¯c (totalScore 45-64)\n" +
-               "- NO: KhÃ´ng phÃ¹ há»£p láº¯m (totalScore 25-44)\n" +
-               "- STRONG_NO: HoÃ n toÃ n khÃ´ng phÃ¹ há»£p (totalScore < 25)\n\n" +
-               "YÃŠU Cáº¦U: Tráº£ vá» JSON nghiÃªm ngáº·t theo schema dÆ°á»›i Ä‘Ã¢y. KHÃ”NG thÃªm giáº£i thÃ­ch ngoÃ i JSON. Viáº¿t nháº­n xÃ©t báº±ng TIáº¾NG VIá»†T.\n\n" +
+               "- STRONG_YES: Ứng viên xuất sắc, nên phỏng vấn ngay (totalScore >= 80)\n" +
+               "- YES: Ứng viên tốt, nên phỏng vấn (totalScore 65-79)\n" +
+               "- MAYBE: Có tiềm năng, cân nhắc (totalScore 45-64)\n" +
+               "- NO: Không phù hợp lắm (totalScore 25-44)\n" +
+               "- STRONG_NO: Hoàn toàn không phù hợp (totalScore < 25)\n\n" +
+               "YÊU CẦU: Trả về JSON nghiêm ngặt theo schema dưới đây. KHÔNG thêm giải thích ngoài JSON. Viết nhận xét bằng TIẾNG VIỆT.\n\n" +
                "JSON SCHEMA:\n" +
                "{\n" +
-               "  \"candidateName\": \"TÃªn á»©ng viÃªn\",\n" +
-               "  \"candidateEmail\": \"Email náº¿u tÃ¬m tháº¥y trong CV, null náº¿u khÃ´ng\",\n" +
-               "  \"candidatePhone\": \"SÄT náº¿u tÃ¬m tháº¥y trong CV, null náº¿u khÃ´ng\",\n" +
+               "  \"candidateName\": \"Tên ứng viên\",\n" +
+               "  \"candidateEmail\": \"Email nếu tìm thấy trong CV, null nếu không\",\n" +
+               "  \"candidatePhone\": \"SĐT nếu tìm thấy trong CV, null nếu không\",\n" +
                "  \"skillsScore\": 0-100,\n" +
-               "  \"skillsReasoning\": \"LÃ½ do chi tiáº¿t\",\n" +
+               "  \"skillsReasoning\": \"Lý do chi tiết\",\n" +
                "  \"expScore\": 0-100,\n" +
-               "  \"expReasoning\": \"LÃ½ do chi tiáº¿t\",\n" +
+               "  \"expReasoning\": \"Lý do chi tiết\",\n" +
                "  \"eduScore\": 0-100,\n" +
-               "  \"eduReasoning\": \"LÃ½ do chi tiáº¿t\",\n" +
-               "  \"matchedSkills\": [\"Ká»¹ nÄƒng Required cÃ³ trong CV\"],\n" +
-               "  \"missingSkills\": [\"Ká»¹ nÄƒng Required bá»‹ thiáº¿u\"],\n" +
-               "  \"niceToHaveMatched\": [\"Ká»¹ nÄƒng Nice-To-Have cÃ³ trong CV\"],\n" +
-               "  \"strengths\": [\"Äiá»ƒm máº¡nh ná»•i báº­t cá»§a á»©ng viÃªn\"],\n" +
-               "  \"redFlags\": [\"Cáº£nh bÃ¡o rá»§i ro náº¿u cÃ³\"],\n" +
+               "  \"eduReasoning\": \"Lý do chi tiết\",\n" +
+               "  \"matchedSkills\": [\"Kỹ năng Required có trong CV\"],\n" +
+               "  \"missingSkills\": [\"Kỹ năng Required bị thiếu\"],\n" +
+               "  \"niceToHaveMatched\": [\"Kỹ năng Nice-To-Have có trong CV\"],\n" +
+               "  \"strengths\": [\"Điểm mạnh nổi bật của ứng viên\"],\n" +
+               "  \"redFlags\": [\"Cảnh báo rủi ro nếu có\"],\n" +
                "  \"detectedYearsExp\": 0,\n" +
-               "  \"detectedEducation\": \"TÃ³m táº¯t há»c váº¥n\",\n" +
-               "  \"overallSummary\": \"TÃ³m táº¯t 2-3 cÃ¢u ngáº¯n gá»n vá» má»©c Ä‘á»™ phÃ¹ há»£p, káº¿t luáº­n nÃªn hay khÃ´ng nÃªn phá»ng váº¥n.\",\n" +
+               "  \"detectedEducation\": \"Tóm tắt học vấn\",\n" +
+               "  \"overallSummary\": \"Tóm tắt 2-3 câu ngắn gọn về mức độ phù hợp, kết luận nên hay không nên phỏng vấn.\",\n" +
                "  \"recommendation\": \"STRONG_YES | YES | MAYBE | NO | STRONG_NO\"\n" +
                "}";
     }
@@ -191,19 +192,19 @@ public class LlmEvaluationServiceImpl implements LlmEvaluationService {
             contentParts.put("text", promptText);
 
             // === GENERATION CONFIG ===
-            // gemini-2.5-flash lÃ  "thinking model" â€” cÃ³ quÃ¡ trÃ¬nh suy luáº­n ná»™i bá»™
-            // Äá»ƒ kháº¯c phá»¥c, cáº§n cáº¥u hÃ¬nh Ä‘áº§y Ä‘á»§:
+            // gemini-2.5-flash là "thinking model" — có quá trình suy luận nội bộ
+            // Để khắc phục, cần cấu hình đầy đủ:
             ObjectNode config = root.putObject("generationConfig");
-            config.put("temperature", 0.0);    // KhÃ´ng random á»Ÿ output
-            config.put("topK", 1);             // Chá»‰ chá»n token cÃ³ xÃ¡c suáº¥t cao nháº¥t
-            config.put("topP", 1.0);           // KhÃ´ng cáº¯t long tail probability
-            config.put("seed", 42);            // Seed cá»‘ Ä‘á»‹nh Ä‘á»ƒ tÃ¡i táº¡o káº¿t quáº£
+            config.put("temperature", 0.0);    // Không random ở output
+            config.put("topK", 1);             // Chỉ chọn token có xác suất cao nhất
+            config.put("topP", 1.0);           // Không cắt long tail probability
+            config.put("seed", 42);            // Seed cố định để tái tạo kết quả
             config.put("responseMimeType", "application/json");
 
-            // === THINKING CONFIG (náº±m trong generationConfig) ===
-            // Táº¯t quÃ¡ trÃ¬nh "suy nghÄ©" ná»™i bá»™ cá»§a gemini-2.5-flash.
-            // Pháº§n thinking táº¡o chain-of-thought ngáº«u nhiÃªn â†’ gÃ¢y chÃªnh lá»‡ch Ä‘iá»ƒm.
-            // thinkingBudget = 0 â†’ model chá»‰ tráº£ Ä‘iá»ƒm trá»±c tiáº¿p, khÃ´ng suy luáº­n dÃ i.
+            // === THINKING CONFIG (nằm trong generationConfig) ===
+            // Tắt quá trình "suy nghĩ" nội bộ của gemini-2.5-flash.
+            // Phần thinking tạo chain-of-thought ngẫu nhiên → gây chênh lệch điểm.
+            // thinkingBudget = 0 → model chỉ trả điểm trực tiếp, không suy luận dài.
             ObjectNode thinkingConfig = config.putObject("thinkingConfig");
             thinkingConfig.put("thinkingBudget", 0);
 
@@ -238,14 +239,14 @@ public class LlmEvaluationServiceImpl implements LlmEvaluationService {
         empty.putNull("candidateEmail");
         empty.putNull("candidatePhone");
         empty.put("skillsScore", 0);
-        empty.put("skillsReasoning", "Lá»—i phÃ¢n tÃ­ch LLM");
+        empty.put("skillsReasoning", "Lỗi phân tích LLM");
         empty.put("expScore", 0);
-        empty.put("expReasoning", "Lá»—i phÃ¢n tÃ­ch LLM");
+        empty.put("expReasoning", "Lỗi phân tích LLM");
         empty.put("eduScore", 0);
-        empty.put("eduReasoning", "Lá»—i phÃ¢n tÃ­ch LLM");
+        empty.put("eduReasoning", "Lỗi phân tích LLM");
         empty.put("detectedYearsExp", 0);
         empty.put("detectedEducation", "");
-        empty.put("overallSummary", "KhÃ´ng thá»ƒ cháº¡y AI Evaluation cho CV nÃ y");
+        empty.put("overallSummary", "Không thể chạy AI Evaluation cho CV này");
         empty.put("recommendation", "NO");
         empty.putArray("matchedSkills");
         empty.putArray("missingSkills");

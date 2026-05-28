@@ -15,13 +15,31 @@ public class UserInfoResponse {
     private String username;
     private String email;
     private List<String> roles;
+    private Long organizationId;
+    private String organizationName;
+    private boolean mustChangePassword;
 
     // Constructor cho GET /api/auth/user (không có cookie)
-    public UserInfoResponse(Long id, String username, String email, List<String> roles) {
+    public UserInfoResponse(Long id, String username, String email, List<String> roles,
+                            Long organizationId, String organizationName) {
         this.id = id;
         this.username = username;
         this.email = email;
         this.roles = roles;
+        this.organizationId = organizationId;
+        this.organizationName = organizationName;
+        this.mustChangePassword = false;
+    }
+
+    // Constructor đầy đủ với mustChangePassword (dùng khi login)
+    public UserInfoResponse(Long id, String username, String email, List<String> roles,
+                            Long organizationId, String organizationName, boolean mustChangePassword) {
+        this.id = id;
+        this.username = username;
+        this.email = email;
+        this.roles = roles;
+        this.organizationId = organizationId;
+        this.organizationName = organizationName;
+        this.mustChangePassword = mustChangePassword;
     }
 }
-

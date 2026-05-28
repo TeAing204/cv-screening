@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MdSearch, MdNotifications, MdChatBubble, MdMenu, MdMenuOpen, MdWork, MdPerson, MdTrendingUp, MdClose, MdHistory, MdArrowForward } from 'react-icons/md'
+import { MdSearch, MdNotifications, MdChatBubble, MdMenu, MdMenuOpen, MdWork, MdPerson, MdTrendingUp, MdClose, MdHistory, MdArrowForward, MdLightMode, MdDarkMode, MdBusiness, MdGroup } from 'react-icons/md'
 import { useSelector } from 'react-redux'
 import searchApi from '../../api/searchApi'
+import notificationApi from '../../api/notificationApi'
+import useTheme from '../../hooks/useTheme'
 
 // Quick nav items for navigation search
 const QUICK_NAV = [
@@ -46,6 +48,7 @@ function highlightMatch(text, query) {
 export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen }) {
   const user = useSelector((state) => state.auth.user)
   const navigate = useNavigate()
+  const { isDark, toggleTheme } = useTheme()
   const initials = user?.username
     ? user.username.slice(0, 2).toUpperCase()
     : 'HR'
@@ -53,26 +56,35 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
   const [query, setQuery] = useState('')
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [results, setResults] = useState({ jobs: [], candidates: [] })
+  const [results, setResults] = useState({ jobs: [], candidates: [], organizations: [], users: [] })
   const [navResults, setNavResults] = useState([])
   const [activeIdx, setActiveIdx] = useState(-1)
   const [showHistory, setShowHistory] = useState(false)
 
+  // Notification states
+  const [notifications, setNotifications] = useState([])
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [isNotifOpen, setIsNotifOpen] = useState(false)
+  const [notifLoading, setNotifLoading] = useState(false)
+
   const inputRef = useRef(null)
   const dropdownRef = useRef(null)
+  const notifDropdownRef = useRef(null)
   const debounceRef = useRef(null)
 
   // All navigable items for keyboard navigation
   const allItems = [
-    ...results.jobs.map(j => ({ type: 'job', data: j })),
-    ...results.candidates.map(c => ({ type: 'candidate', data: c })),
+    ...(results.organizations || []).map(o => ({ type: 'organization', data: o })),
+    ...(results.users || []).map(u => ({ type: 'user', data: u })),
+    ...(results.jobs || []).map(j => ({ type: 'job', data: j })),
+    ...(results.candidates || []).map(c => ({ type: 'candidate', data: c })),
     ...navResults.map(n => ({ type: 'nav', data: n })),
   ]
 
   // Debounced search
   const performSearch = useCallback(async (q) => {
     if (!q || q.trim().length < 2) {
-      setResults({ jobs: [], candidates: [] })
+      setResults({ jobs: [], candidates: [], organizations: [], users: [] })
       setNavResults([])
       setLoading(false)
       return
@@ -89,10 +101,10 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
     setLoading(true)
     try {
       const res = await searchApi.globalSearch(q.trim(), 5)
-      setResults(res.data || { jobs: [], candidates: [] })
+      setResults(res.data || { jobs: [], candidates: [], organizations: [], users: [] })
     } catch (err) {
       console.error('Search error:', err)
-      setResults({ jobs: [], candidates: [] })
+      setResults({ jobs: [], candidates: [], organizations: [], users: [] })
     } finally {
       setLoading(false)
     }
@@ -103,7 +115,7 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
     if (debounceRef.current) clearTimeout(debounceRef.current)
 
     if (!query || query.trim().length < 2) {
-      setResults({ jobs: [], candidates: [] })
+      setResults({ jobs: [], candidates: [], organizations: [], users: [] })
       setNavResults([])
       setShowHistory(query.length === 0 && isOpen)
       return
@@ -131,16 +143,74 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
     return () => window.removeEventListener('keydown', handleShortcut)
   }, [])
 
-  // Click outside to close
+  // Click outside to close search and notif dropdowns
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
         setIsOpen(false)
       }
+      if (notifDropdownRef.current && !notifDropdownRef.current.contains(e.target)) {
+        setIsNotifOpen(false)
+      }
     }
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
+
+  // Fetch Notifications
+  useEffect(() => {
+    if (!user) return
+    const fetchUnreadCount = async () => {
+      try {
+        const res = await notificationApi.getUnreadCount()
+        setUnreadCount(res.data.count)
+      } catch (err) {
+        console.error('Failed to fetch unread count', err)
+      }
+    }
+    fetchUnreadCount()
+    const interval = setInterval(fetchUnreadCount, 60000) // Poll every 1 min
+    return () => clearInterval(interval)
+  }, [user])
+
+  const handleNotifToggle = async () => {
+    setIsNotifOpen(!isNotifOpen)
+    if (!isNotifOpen) {
+      setNotifLoading(true)
+      try {
+        const res = await notificationApi.getNotifications({ page: 0, size: 10 })
+        setNotifications(res.data.content || [])
+      } catch (err) {
+        console.error('Failed to fetch notifications', err)
+      } finally {
+        setNotifLoading(false)
+      }
+    }
+  }
+
+  const handleNotifClick = async (notif) => {
+    if (!notif.read) {
+      try {
+        await notificationApi.markAsRead(notif.notificationId)
+        setUnreadCount(Math.max(0, unreadCount - 1))
+        setNotifications(prev => prev.map(n => n.notificationId === notif.notificationId ? { ...n, read: true } : n))
+      } catch (err) {
+        console.error('Failed to mark read', err)
+      }
+    }
+    setIsNotifOpen(false)
+    if (notif.link) navigate(notif.link)
+  }
+
+  const handleMarkAllRead = async () => {
+    try {
+      await notificationApi.markAllAsRead()
+      setUnreadCount(0)
+      setNotifications(prev => prev.map(n => ({ ...n, read: true })))
+    } catch (err) {
+      console.error('Failed to mark all read', err)
+    }
+  }
 
   const handleKeyDown = (e) => {
     if (!isOpen) return
@@ -167,6 +237,10 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
       navigate(`/jobs/${item.data.jobId}`)
     } else if (item.type === 'candidate') {
       navigate(`/candidates/${item.data.candidateId}`)
+    } else if (item.type === 'organization') {
+      navigate(`/super-admin/organizations`)
+    } else if (item.type === 'user') {
+      navigate(`/super-admin/users`)
     } else if (item.type === 'nav') {
       navigate(item.data.path)
     }
@@ -184,12 +258,12 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
 
   const handleClear = () => {
     setQuery('')
-    setResults({ jobs: [], candidates: [] })
+    setResults({ jobs: [], candidates: [], organizations: [], users: [] })
     setNavResults([])
     inputRef.current?.focus()
   }
 
-  const hasResults = results.jobs.length > 0 || results.candidates.length > 0 || navResults.length > 0
+  const hasResults = (results.jobs?.length > 0) || (results.candidates?.length > 0) || (results.organizations?.length > 0) || (results.users?.length > 0) || (navResults?.length > 0)
   const history = getSearchHistory()
   const showDropdown = isOpen && (hasResults || loading || (showHistory && history.length > 0))
 
@@ -272,8 +346,79 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
                 </div>
               )}
 
+              {/* Organization Results */}
+              {!loading && results.organizations?.length > 0 && (
+                <div className="p-2 border-b border-slate-100 dark:border-slate-800">
+                  <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+                    <MdBusiness size={12} /> Doanh nghiệp ({results.organizations.length})
+                  </p>
+                  {results.organizations.map((org) => {
+                    itemCounter++
+                    const idx = itemCounter
+                    return (
+                      <button
+                        key={org.organizationId}
+                        onClick={() => handleSelect({ type: 'organization', data: org })}
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all ${
+                          activeIdx === idx ? 'bg-[#137fec]/10 text-[#137fec]' : 'hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <div className="w-8 h-8 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg flex items-center justify-center text-indigo-600 shrink-0">
+                          <MdBusiness size={16} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {highlightMatch(org.name, query)}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            Gói cước: {org.planType || 'FREE'}
+                          </p>
+                        </div>
+                        <MdArrowForward size={14} className="text-slate-300 shrink-0" />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
+              {/* User Results */}
+              {!loading && results.users?.length > 0 && (
+                <div className="p-2 border-b border-slate-100 dark:border-slate-800">
+                  <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+                    <MdGroup size={12} /> Người dùng ({results.users.length})
+                  </p>
+                  {results.users.map((u) => {
+                    itemCounter++
+                    const idx = itemCounter
+                    return (
+                      <button
+                        key={u.userId}
+                        onClick={() => handleSelect({ type: 'user', data: u })}
+                        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left transition-all ${
+                          activeIdx === idx ? 'bg-[#137fec]/10 text-[#137fec]' : 'hover:bg-slate-50 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <div className="w-8 h-8 bg-orange-50 dark:bg-orange-900/30 rounded-full flex items-center justify-center text-orange-600 text-xs font-bold shrink-0">
+                          {u.username ? u.username.slice(0, 2).toUpperCase() : '?'}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                            {highlightMatch(u.username, query)}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate">
+                            {highlightMatch(u.email, query)}
+                            {u.organizationName && <span> • {u.organizationName}</span>}
+                          </p>
+                        </div>
+                        <MdArrowForward size={14} className="text-slate-300 shrink-0" />
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+
               {/* Job Results */}
-              {!loading && results.jobs.length > 0 && (
+              {!loading && results.jobs?.length > 0 && (
                 <div className="p-2">
                   <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
                     <MdWork size={12} /> Công việc ({results.jobs.length})
@@ -308,7 +453,7 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
               )}
 
               {/* Candidate Results */}
-              {!loading && results.candidates.length > 0 && (
+              {!loading && results.candidates?.length > 0 && (
                 <div className="p-2 border-t border-slate-100 dark:border-slate-800">
                   <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
                     <MdPerson size={12} /> Ứng viên ({results.candidates.length})
@@ -392,15 +537,109 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
         </div>
       </div>
 
-      {/* Right: notifications + user */}
+      {/* Right: notifications + theme toggle + user */}
       <div className="flex items-center gap-4">
-        <button className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg relative">
-          <MdNotifications size={22} />
-          <span className="absolute top-2 right-2.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white dark:border-slate-900" />
-        </button>
+        
+        {/* Notification Dropdown */}
+        <div className="relative" ref={notifDropdownRef}>
+          <button 
+            onClick={handleNotifToggle}
+            className={`p-2 rounded-lg relative transition-colors ${isNotifOpen ? 'bg-slate-100 dark:bg-slate-800 text-[#137fec]' : 'text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+          >
+            <MdNotifications size={22} />
+            {unreadCount > 0 && (
+              <span className="absolute top-1.5 right-1.5 min-w-[16px] h-4 flex items-center justify-center px-1 text-[9px] font-bold text-white bg-red-500 rounded-full border-2 border-white dark:border-slate-900 animate-pulse">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </button>
+
+          {isNotifOpen && (
+            <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-150 overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-900/50">
+                <h3 className="font-bold text-sm text-slate-800 dark:text-white">Thông báo</h3>
+                {unreadCount > 0 && (
+                  <button onClick={handleMarkAllRead} className="text-[11px] font-medium text-[#137fec] hover:underline">
+                    Đánh dấu đã đọc tất cả
+                  </button>
+                )}
+              </div>
+              
+              <div className="max-h-[380px] overflow-y-auto overscroll-contain">
+                {notifLoading ? (
+                  <div className="p-8 text-center">
+                    <div className="w-5 h-5 border-2 border-[#137fec] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+                  </div>
+                ) : notifications.length === 0 ? (
+                  <div className="p-8 text-center text-slate-500 text-sm">
+                    <MdNotifications size={32} className="mx-auto mb-2 text-slate-300 dark:text-slate-600" />
+                    Chưa có thông báo nào
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-50 dark:divide-slate-800/50">
+                    {notifications.map(notif => (
+                      <button
+                        key={notif.notificationId}
+                        onClick={() => handleNotifClick(notif)}
+                        className={`w-full text-left p-4 transition-colors hover:bg-slate-50 dark:hover:bg-slate-800 flex gap-3 ${notif.read ? 'opacity-70' : 'bg-blue-50/30 dark:bg-blue-900/10'}`}
+                      >
+                        <div className="mt-0.5 shrink-0">
+                          {!notif.read ? (
+                            <div className="w-2 h-2 rounded-full bg-[#137fec] mt-1.5" />
+                          ) : (
+                            <div className="w-2 h-2" />
+                          )}
+                        </div>
+                        <div>
+                          <p className={`text-sm ${notif.read ? 'font-medium text-slate-700 dark:text-slate-300' : 'font-bold text-slate-900 dark:text-white'}`}>
+                            {notif.title}
+                          </p>
+                          <p className="text-[12px] text-slate-500 mt-0.5 leading-snug">
+                            {notif.message}
+                          </p>
+                          <p className="text-[10px] text-slate-400 mt-2 font-medium">
+                            {notif.createdAt ? new Date(notif.createdAt).toLocaleString() : ''}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="border-t border-slate-100 dark:border-slate-800 p-2 text-center bg-slate-50/50 dark:bg-slate-900/50">
+                <button className="text-xs font-bold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300">
+                  Xem tất cả
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
 
         <button className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">
           <MdChatBubble size={22} />
+        </button>
+
+        {/* Theme Toggle Button */}
+        <button
+          onClick={() => {
+            document.documentElement.classList.add('theme-transition')
+            toggleTheme()
+            setTimeout(() => document.documentElement.classList.remove('theme-transition'), 400)
+          }}
+          className="relative p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors group"
+          title={isDark ? 'Chuyển sang Light Mode' : 'Chuyển sang Dark Mode'}
+          id="theme-toggle-btn"
+        >
+          <div className="relative w-[22px] h-[22px]">
+            <MdLightMode
+              size={22}
+              className={`absolute inset-0 transition-all duration-300 ${isDark ? 'opacity-0 rotate-90 scale-0' : 'opacity-100 rotate-0 scale-100 text-amber-500'}`}
+            />
+            <MdDarkMode
+              size={22}
+              className={`absolute inset-0 transition-all duration-300 ${isDark ? 'opacity-100 rotate-0 scale-100 text-indigo-400' : 'opacity-0 -rotate-90 scale-0'}`}
+            />
+          </div>
         </button>
 
         <div className="h-8 w-px bg-slate-200 dark:bg-slate-800 mx-2" />

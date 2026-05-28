@@ -4,8 +4,10 @@ import learning.spring.cvscreening.service.interfaces.JobService;
 import learning.spring.cvscreening.payload.JobDTO;
 import learning.spring.cvscreening.payload.JobResponse;
 import learning.spring.cvscreening.repository.*;
+import learning.spring.cvscreening.exception.APIException;
 import learning.spring.cvscreening.exception.ResourceNotFoundException;
 import learning.spring.cvscreening.model.*;
+import learning.spring.cvscreening.security.TenantContext;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -41,6 +43,9 @@ public class JobServiceImpl implements JobService {
     private DecisionRepository decisionRepository;
 
     @Autowired
+    private OrganizationRepository organizationRepository;
+
+    @Autowired
     private ModelMapper modelMapper;
 
     @Override
@@ -50,6 +55,13 @@ public class JobServiceImpl implements JobService {
         job.setDeleted(false);
         job.setShortlistedCount(0);
         job.setCurrentHired(0);
+
+        // Gán Organization từ tenant context
+        Long orgId = TenantContext.requireOrganizationId();
+        Organization org = organizationRepository.findById(orgId)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization", "id", orgId));
+        job.setOrganization(org);
+
         Job savedJob = jobRepository.save(job);
         return modelMapper.map(savedJob, JobDTO.class);
     }
@@ -63,11 +75,21 @@ public class JobServiceImpl implements JobService {
 
     @Override
     public JobResponse getAllJobs(Integer pageNumber, Integer pageSize, String sortBy, String sortOrder) {
+        Long orgId = TenantContext.getCurrentOrganizationId();
+
         Sort sort = sortOrder.equalsIgnoreCase("asc") ? Sort.by(sortBy).ascending()
                 : Sort.by(sortBy).descending();
 
         Pageable pageable = PageRequest.of(pageNumber, pageSize, sort);
-        Page<Job> jobPage = jobRepository.findAll(pageable);
+
+        Page<Job> jobPage;
+        if (orgId != null) {
+            // Tenant user: chỉ thấy jobs của organization mình
+            jobPage = jobRepository.findByOrganizationOrganizationIdAndIsDeletedFalse(orgId, pageable);
+        } else {
+            // Super Admin: thấy tất cả (fallback)
+            jobPage = jobRepository.findAll(pageable);
+        }
 
         List<JobDTO> jobDTOs = jobPage.getContent().stream()
                 .filter(job -> !job.isDeleted())
@@ -86,12 +108,69 @@ public class JobServiceImpl implements JobService {
     }
 
     @Override
+    public JobResponse getPublicJobs(Integer pageNumber, Integer pageSize, String department, String sortBy, String sortOrder) {
+        // Dùng "createdAt" nếu sortBy không hợp lệ
+        String safeSortBy = (sortBy != null && !sortBy.isBlank()) ? sortBy : "createdAt";
+        Sort sort = (sortOrder != null && sortOrder.equalsIgnoreCase("asc"))
+                ? Sort.by(safeSortBy).ascending()
+                : Sort.by(safeSortBy).descending();
+
+        Pageable pageable = PageRequest.of(pageNumber, pageSize, sort);
+
+        // DB-level filter: chỉ lấy job OPEN + chưa xóa → pagination đúng
+        Page<Job> jobPage = jobRepository.findByIsDeletedFalseAndStatus(JobStatus.OPEN, pageable);
+
+        List<JobDTO> jobDTOs = jobPage.getContent().stream()
+                .filter(job -> department == null || department.isBlank() ||
+                        department.equalsIgnoreCase(job.getDepartment()))
+                .map(this::toPublicDTO)
+                .collect(Collectors.toList());
+
+        JobResponse jobResponse = new JobResponse();
+        jobResponse.setContent(jobDTOs);
+        jobResponse.setPageNumber(jobPage.getNumber());
+        jobResponse.setPageSize(jobPage.getSize());
+        jobResponse.setTotalElements(jobPage.getTotalElements()); // Chính xác từ DB
+        jobResponse.setTotalPages(jobPage.getTotalPages());
+        jobResponse.setLastPage(jobPage.isLast());
+
+        return jobResponse;
+    }
+
+    @Override
+    public JobDTO getPublicJobById(Long jobId) {
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job", "jobId", jobId));
+        // Chỉ cho xem job OPEN, chưa xóa
+        if (job.isDeleted() || job.getStatus() != JobStatus.OPEN) {
+            throw new ResourceNotFoundException("Job", "jobId", jobId);
+        }
+        return toPublicDTO(job);
+    }
+
+    /** DTO rút gọn cho API public — không lộ criteriaJson, topN, candidatesCount */
+    private JobDTO toPublicDTO(Job job) {
+        JobDTO dto = new JobDTO();
+        dto.setJobId(job.getJobId());
+        dto.setTitle(job.getTitle());
+        dto.setDepartment(job.getDepartment());
+        dto.setJobDescription(job.getJobDescription());
+        dto.setStatus(job.getStatus().name());
+        dto.setTargetQuota(job.getTargetQuota());
+        dto.setCreatedAt(job.getCreatedAt() != null ? job.getCreatedAt().toString() : null);
+        // Không set criteriaJson, topN, shortlistedCount, candidatesCount
+        return dto;
+    }
+
+    @Override
     public JobDTO getJobById(Long jobId) {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "jobId", jobId));
         if (job.isDeleted()) {
             throw new ResourceNotFoundException("Job", "jobId", jobId);
         }
+        // Kiểm tra ownership (bỏ qua nếu Super Admin)
+        verifyJobOwnership(job);
         return toDTO(job);
     }
 
@@ -99,6 +178,7 @@ public class JobServiceImpl implements JobService {
     public JobDTO updateJob(Long jobId, JobDTO jobDTO) {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "jobId", jobId));
+        verifyJobOwnership(job);
 
         job.setTitle(jobDTO.getTitle());
         job.setDepartment(jobDTO.getDepartment());
@@ -120,6 +200,7 @@ public class JobServiceImpl implements JobService {
     public JobDTO updateJobStatus(Long jobId, String status) {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "jobId", jobId));
+        verifyJobOwnership(job);
         
         job.setStatus(JobStatus.valueOf(status.toUpperCase()));
         Job updatedJob = jobRepository.save(job);
@@ -130,6 +211,7 @@ public class JobServiceImpl implements JobService {
     public JobDTO updateJobQuota(Long jobId, Integer targetQuota) {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "jobId", jobId));
+        verifyJobOwnership(job);
 
         job.setTargetQuota(targetQuota);
         Job updatedJob = jobRepository.save(job);
@@ -140,6 +222,7 @@ public class JobServiceImpl implements JobService {
     public JobDTO deleteJob(Long jobId) {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "jobId", jobId));
+        verifyJobOwnership(job);
         job.setDeleted(true);
         job.setDeletedAt(Instant.now());
         jobRepository.save(job);
@@ -148,7 +231,15 @@ public class JobServiceImpl implements JobService {
 
     @Override
     public JobResponse getTrashJobs() {
-        List<Job> trashedJobs = jobRepository.findByIsDeletedTrue();
+        Long orgId = TenantContext.getCurrentOrganizationId();
+
+        List<Job> trashedJobs;
+        if (orgId != null) {
+            trashedJobs = jobRepository.findByOrganizationOrganizationIdAndIsDeletedTrue(orgId);
+        } else {
+            trashedJobs = jobRepository.findByIsDeletedTrue();
+        }
+
         List<JobDTO> jobDTOs = trashedJobs.stream()
                 .map(this::toDTO)
                 .collect(Collectors.toList());
@@ -162,6 +253,7 @@ public class JobServiceImpl implements JobService {
     public JobDTO restoreJob(Long jobId) {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "jobId", jobId));
+        verifyJobOwnership(job);
         job.setDeleted(false);
         job.setDeletedAt(null);
         Job restoredJob = jobRepository.save(job);
@@ -172,8 +264,10 @@ public class JobServiceImpl implements JobService {
     public JobDTO cloneJob(Long jobId) {
         Job existingJob = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "jobId", jobId));
+        verifyJobOwnership(existingJob);
         
         Job newJob = new Job();
+        newJob.setOrganization(existingJob.getOrganization());
         newJob.setTitle(existingJob.getTitle());
         newJob.setDepartment(existingJob.getDepartment());
         newJob.setJobDescription(existingJob.getJobDescription());
@@ -194,42 +288,57 @@ public class JobServiceImpl implements JobService {
     public void hardDeleteJob(Long jobId) {
         Job job = jobRepository.findById(jobId)
                 .orElseThrow(() -> new ResourceNotFoundException("Job", "jobId", jobId));
+        verifyJobOwnership(job);
 
-        // 1. XÃ³a ScoreResult theo jobId (FK score_results.job_id)
+        // 1. Xóa ScoreResult theo jobId (FK score_results.job_id)
         scoreResultRepository.deleteByJobJobId(jobId);
 
-        // 2. TÃ¬m táº¥t cáº£ Batch â†’ CvFile â†’ Candidate Ä‘á»ƒ xÃ³a Decision
+        // 2. Tìm tất cả Batch → CvFile → Candidate để xóa Decision
         List<Batch> batches = batchRepository.findByJobJobId(jobId);
         List<Long> batchIds = batches.stream().map(Batch::getBatchId).collect(Collectors.toList());
 
         if (!batchIds.isEmpty()) {
-            // 3. TÃ¬m CvFile IDs
+            // 3. Tìm CvFile IDs
             List<CvFile> cvFiles = batchIds.stream()
                     .flatMap(bId -> cvFileRepository.findByBatchBatchId(bId).stream())
                     .collect(Collectors.toList());
             List<Long> cvFileIds = cvFiles.stream().map(CvFile::getCvFileId).collect(Collectors.toList());
 
             if (!cvFileIds.isEmpty()) {
-                // 4. TÃ¬m Candidate IDs
+                // 4. Tìm Candidate IDs
                 List<Candidate> candidates = candidateRepository.findByCvFileCvFileIdIn(cvFileIds);
                 List<Long> candidateIds = candidates.stream().map(Candidate::getCandidateId).collect(Collectors.toList());
 
                 if (!candidateIds.isEmpty()) {
-                    // 5. XÃ³a Decision (FK decisions.candidate_id)
+                    // 5. Xóa Decision (FK decisions.candidate_id)
                     decisionRepository.deleteByCandidateCandidateIdIn(candidateIds);
-                    // 6. XÃ³a Candidate
+                    // 6. Xóa Candidate
                     candidateRepository.deleteAllById(candidateIds);
                 }
 
-                // 7. XÃ³a CvFile
+                // 7. Xóa CvFile
                 cvFileRepository.deleteAllById(cvFileIds);
             }
 
-            // 8. XÃ³a Batch
+            // 8. Xóa Batch
             batchRepository.deleteAllById(batchIds);
         }
 
-        // 9. XÃ³a Job
+        // 9. Xóa Job
         jobRepository.delete(job);
+    }
+
+    /**
+     * Kiểm tra Job có thuộc Organization của user hiện tại không.
+     * Super Admin được phép bỏ qua.
+     */
+    private void verifyJobOwnership(Job job) {
+        if (TenantContext.isSuperAdmin()) {
+            return; // Super Admin có quyền trên tất cả
+        }
+        Long orgId = TenantContext.requireOrganizationId();
+        if (!job.getOrganization().getOrganizationId().equals(orgId)) {
+            throw new APIException("Bạn không có quyền truy cập job này!");
+        }
     }
 }

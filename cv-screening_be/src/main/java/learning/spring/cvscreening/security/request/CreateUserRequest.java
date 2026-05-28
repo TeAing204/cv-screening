@@ -8,4 +8,5 @@ public class CreateUserRequest {
     private String email;
     private String password;
     private String role; // "ROLE_ADMIN" hoặc "ROLE_HR"
+    private Long organizationId; // Tùy chọn, dùng cho Super Admin
 }

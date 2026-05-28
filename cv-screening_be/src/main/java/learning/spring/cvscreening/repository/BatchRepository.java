@@ -8,4 +8,7 @@ import java.util.List;
 public interface BatchRepository extends JpaRepository<Batch, Long> {
     List<Batch> findByJobJobId(Long jobId);
     List<Batch> findTop10ByOrderByCreatedAtDesc();
+
+    // Tenant-scoped
+    List<Batch> findTop10ByJobOrganizationOrganizationIdOrderByCreatedAtDesc(Long orgId);
 }

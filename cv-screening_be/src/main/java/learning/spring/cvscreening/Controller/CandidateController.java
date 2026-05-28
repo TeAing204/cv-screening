@@ -57,6 +57,15 @@ public class CandidateController {
         return new ResponseEntity<>(response, HttpStatus.OK);
     }
 
+    @PostMapping("/candidates/{candidateId}/re-evaluate")
+    public ResponseEntity<java.util.Map<String, String>> reEvaluateCandidate(@PathVariable Long candidateId) {
+        candidateService.reEvaluateCandidate(candidateId);
+        return ResponseEntity.accepted().body(java.util.Map.of(
+                "message", "Đang tiến hành đánh giá lại CV trong nền",
+                "candidateId", candidateId.toString()
+        ));
+    }
+
     // --- TRASH & BULK ACTIONS ---
     @GetMapping("/jobs/{jobId}/candidates/trash")
     public ResponseEntity<CandidateResponse> getTrashCandidates(

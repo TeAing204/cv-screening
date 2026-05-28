@@ -8,6 +8,7 @@ import {
 } from 'react-icons/md'
 import Chart from 'react-apexcharts'
 import dashboardApi from '../api/dashboardApi'
+import useDarkMode from '../hooks/useDarkMode'
 
 const COLORS = {
   blue: '#137fec',
@@ -58,16 +59,7 @@ const ACTION_ICONS = {
 export default function DashboardPage() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
-
-  // Dark mode detection
-  const [isDark, setIsDark] = useState(false)
-  useEffect(() => {
-    const check = () => setIsDark(document.documentElement.classList.contains('dark'))
-    check()
-    const obs = new MutationObserver(check)
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-    return () => obs.disconnect()
-  }, [])
+  const isDark = useDarkMode()
 
   useEffect(() => {
     fetchDashboard()

@@ -19,6 +19,7 @@ public interface UserService {
     // Admin User Management
     List<Map<String, Object>> getAllUsers();
     void createUser(CreateUserRequest req);
+    void createSuperAdmin(CreateUserRequest req);
     void changeUserRole(Long userId, String roleName);
     void deleteUser(Long userId);
     void resendVerification(Long userId);
@@ -31,6 +32,7 @@ public interface UserService {
     void forgotPassword(String email);
     void resetPassword(String token, String newPassword, String confirmPassword);
 
-    // Email Verification
-    void verifyEmail(String token);
+    // Email Verification - OTP based
+    void verifyEmail(String email, String code);
+    void resendVerificationByEmail(String email);
 }

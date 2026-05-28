@@ -11,6 +11,7 @@ import learning.spring.cvscreening.security.request.ForgotPasswordRequest;
 import learning.spring.cvscreening.security.request.LoginRequest;
 import learning.spring.cvscreening.security.request.ResetPasswordRequest;
 import learning.spring.cvscreening.security.request.SignupRequest;
+import learning.spring.cvscreening.security.request.VerifyCodeRequest;
 import learning.spring.cvscreening.security.response.MessageResponse;
 import learning.spring.cvscreening.security.response.UserInfoResponse;
 import learning.spring.cvscreening.security.service.UserDetailsImpl;
@@ -54,6 +55,9 @@ public class AuthController {
     @Autowired
     private UserService userService;
 
+    @Autowired
+    private learning.spring.cvscreening.service.interfaces.OrganizationService organizationService;
+
     @PostMapping("/signin")
     public ResponseEntity<?> authenticateUser(@RequestBody LoginRequest loginRequest) {
         Authentication authentication;
@@ -62,13 +66,13 @@ public class AuthController {
                     new UsernamePasswordAuthenticationToken(loginRequest.getEmail(), loginRequest.getPassword()));
         } catch (DisabledException e) {
             Map<String, Object> map = new HashMap<>();
-            map.put("message", "TÃ i khoáº£n chÆ°a Ä‘Æ°á»£c kÃ­ch hoáº¡t. Vui lÃ²ng kiá»ƒm tra email Ä‘á»ƒ xÃ¡c nháº­n tÃ i khoáº£n.");
+            map.put("message", "Tài khoản chưa được kích hoạt. Vui lòng kiểm tra email để xác nhận tài khoản.");
             map.put("status", false);
             map.put("accountDisabled", true);
             return new ResponseEntity<>(map, HttpStatus.FORBIDDEN);
         } catch (AuthenticationException e) {
             Map<String, Object> map = new HashMap<>();
-            map.put("message", "Bad credentials");
+            map.put("message", "Email hoặc mật khẩu không chính xác!");
             map.put("status", false);
             return new ResponseEntity<>(map, HttpStatus.UNAUTHORIZED);
         }
@@ -83,7 +87,9 @@ public class AuthController {
                 .toList();
 
         UserInfoResponse response = new UserInfoResponse(userDetails.getId(),
-                userDetails.getUsername(), userDetails.getEmail(), roles);
+                userDetails.getUsername(), userDetails.getEmail(), roles,
+                userDetails.getOrganizationId(), userDetails.getOrganizationName(),
+                userDetails.isMustChangePassword());
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, jwtCookie.toString())
@@ -93,7 +99,13 @@ public class AuthController {
     @PostMapping("/signup")
     public ResponseEntity<?> registerUser(@Valid @RequestBody SignupRequest signupRequest) {
         userService.registerUser(signupRequest);
-        return ResponseEntity.ok(new MessageResponse("ÄÄƒng kÃ½ thÃ nh cÃ´ng! Vui lÃ²ng kiá»ƒm tra email Ä‘á»ƒ xÃ¡c nháº­n tÃ i khoáº£n."));
+        return ResponseEntity.ok(new MessageResponse("Đăng ký thành công! Vui lòng kiểm tra email để nhập mã xác nhận."));
+    }
+
+    @PostMapping("/signup-business")
+    public ResponseEntity<?> registerBusiness(@Valid @RequestBody learning.spring.cvscreening.security.request.CreateOrganizationWithAdminRequest signupRequest) {
+        organizationService.createOrganizationWithAdmin(signupRequest, true);
+        return ResponseEntity.ok(new MessageResponse("Đăng ký doanh nghiệp thành công! Vui lòng kiểm tra email để nhập mã xác nhận Admin."));
     }
 
     @PostMapping("/signout")
@@ -101,7 +113,7 @@ public class AuthController {
         ResponseCookie cookie = jwtUtils.getCleanCookie();
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, cookie.toString())
-                .body(new MessageResponse("ÄÄƒng xuáº¥t thÃ nh cÃ´ng"));
+                .body(new MessageResponse("Đăng xuất thành công"));
     }
 
     @GetMapping("/user")
@@ -115,33 +127,48 @@ public class AuthController {
                 .map(GrantedAuthority::getAuthority)
                 .toList();
 
-        // Láº¥y email tá»« DB
+        // Lấy email từ DB
         String email = userRepository.findById(userDetails.getId())
                 .map(User::getEmail).orElse("");
 
-        UserInfoResponse response = new UserInfoResponse(userDetails.getId(), userDetails.getUsername(), email, roles);
+        // Lấy mustChangePassword từ DB
+        User dbUser = userRepository.findById(userDetails.getId()).orElse(null);
+        boolean mustChange = dbUser != null && Boolean.TRUE.equals(dbUser.getMustChangePassword());
+
+        UserInfoResponse response = new UserInfoResponse(userDetails.getId(), userDetails.getUsername(), email, roles,
+                userDetails.getOrganizationId(), userDetails.getOrganizationName(), mustChange);
         return ResponseEntity.ok().body(response);
     }
 
-    // â”€â”€â”€ Forgot Password â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── Forgot Password ──────────────────────────────────────────────────────────
 
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(@RequestBody ForgotPasswordRequest request) {
         userService.forgotPassword(request.getEmail());
-        return ResponseEntity.ok(new MessageResponse("Email Ä‘áº·t láº¡i máº­t kháº©u Ä‘Ã£ Ä‘Æ°á»£c gá»­i! Vui lÃ²ng kiá»ƒm tra há»™p thÆ° (bao gá»“m cáº£ má»¥c Spam)."));
+        return ResponseEntity.ok(new MessageResponse("Email đặt lại mật khẩu đã được gửi! Vui lòng kiểm tra hộp thư (bao gồm cả mục Spam)."));
     }
 
     @PostMapping("/reset-password")
     public ResponseEntity<?> resetPassword(@RequestBody ResetPasswordRequest request) {
         userService.resetPassword(request.getToken(), request.getNewPassword(), request.getConfirmPassword());
-        return ResponseEntity.ok(new MessageResponse("Máº­t kháº©u Ä‘Ã£ Ä‘Æ°á»£c Ä‘áº·t láº¡i thÃ nh cÃ´ng! Báº¡n cÃ³ thá»ƒ Ä‘Äƒng nháº­p ngay."));
+        return ResponseEntity.ok(new MessageResponse("Mật khẩu đã được đặt lại thành công! Bạn có thể đăng nhập ngay."));
     }
 
-    // â”€â”€â”€ Email Verification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    // ─── Email Verification OTP ───────────────────────────────────────────────────
 
-    @GetMapping("/verify")
-    public ResponseEntity<?> verifyEmail(@RequestParam String token) {
-        userService.verifyEmail(token);
-        return ResponseEntity.ok(new MessageResponse("TÃ i khoáº£n Ä‘Ã£ Ä‘Æ°á»£c kÃ­ch hoáº¡t thÃ nh cÃ´ng! Báº¡n cÃ³ thá»ƒ Ä‘Äƒng nháº­p ngay."));
+    @PostMapping("/verify")
+    public ResponseEntity<?> verifyEmail(@RequestBody VerifyCodeRequest request) {
+        userService.verifyEmail(request.getEmail(), request.getCode());
+        return ResponseEntity.ok(new MessageResponse("Tài khoản đã được kích hoạt thành công! Bạn có thể đăng nhập ngay."));
+    }
+
+    @PostMapping("/resend-code")
+    public ResponseEntity<?> resendCode(@RequestBody Map<String, String> body) {
+        String email = body.get("email");
+        if (email == null || email.isBlank()) {
+            return ResponseEntity.badRequest().body(new MessageResponse("Email không được để trống!"));
+        }
+        userService.resendVerificationByEmail(email);
+        return ResponseEntity.ok(new MessageResponse("Mã xác nhận mới đã được gửi đến email của bạn!"));
     }
 }

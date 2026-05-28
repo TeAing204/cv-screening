@@ -6,6 +6,7 @@ import learning.spring.cvscreening.payload.DashboardDTO;
 import learning.spring.cvscreening.payload.DashboardDTO.*;
 import learning.spring.cvscreening.repository.*;
 import learning.spring.cvscreening.model.*;
+import learning.spring.cvscreening.security.TenantContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -36,13 +37,23 @@ public class DashboardServiceImpl implements DashboardService {
 
     @Override
     public DashboardDTO getDashboard() {
+        Long orgId = TenantContext.getCurrentOrganizationId();
         DashboardDTO dto = new DashboardDTO();
 
         // === KPI Cards ===
-        long openJobs = jobRepository.countByStatusAndIsDeletedFalse(JobStatus.OPEN);
-        long totalCandidates = candidateRepository.countByIsDeletedFalse();
-        long totalScored = scoreResultRepository.count();
-        long totalPassed = candidateRepository.countByStatusAndIsDeletedFalse(DecisionStatus.PASSED);
+        long openJobs, totalCandidates, totalScored, totalPassed;
+
+        if (orgId != null) {
+            openJobs = jobRepository.countByStatusAndIsDeletedFalseAndOrganizationOrganizationId(JobStatus.OPEN, orgId);
+            totalCandidates = candidateRepository.countByIsDeletedFalseAndOrgId(orgId);
+            totalScored = scoreResultRepository.countByOrgId(orgId);
+            totalPassed = candidateRepository.countByStatusAndIsDeletedFalseAndOrgId(DecisionStatus.PASSED, orgId);
+        } else {
+            openJobs = jobRepository.countByStatusAndIsDeletedFalse(JobStatus.OPEN);
+            totalCandidates = candidateRepository.countByIsDeletedFalse();
+            totalScored = scoreResultRepository.count();
+            totalPassed = candidateRepository.countByStatusAndIsDeletedFalse(DecisionStatus.PASSED);
+        }
 
         dto.setTotalOpenJobs(openJobs);
         dto.setTotalCandidates(totalCandidates);
@@ -50,7 +61,10 @@ public class DashboardServiceImpl implements DashboardService {
         dto.setTotalPassed(totalPassed);
 
         // === Bar Chart: Candidates by Job (top 8) ===
-        List<Job> activeJobs = jobRepository.findByIsDeletedFalse();
+        List<Job> activeJobs = orgId != null
+                ? jobRepository.findByOrganizationOrganizationIdAndIsDeletedFalse(orgId)
+                : jobRepository.findByIsDeletedFalse();
+
         List<JobCandidateCount> candidatesByJob = activeJobs.stream()
                 .map(job -> {
                     Long count = candidateRepository.countByJobId(job.getJobId());
@@ -67,8 +81,14 @@ public class DashboardServiceImpl implements DashboardService {
         dto.setCandidatesByJob(candidatesByJob);
 
         // === Funnel ===
-        long toReview = candidateRepository.countByStatusAndIsDeletedFalse(DecisionStatus.TO_REVIEW);
-        long failed = candidateRepository.countByStatusAndIsDeletedFalse(DecisionStatus.FAILED);
+        long toReview, failed;
+        if (orgId != null) {
+            toReview = candidateRepository.countByStatusAndIsDeletedFalseAndOrgId(DecisionStatus.TO_REVIEW, orgId);
+            failed = candidateRepository.countByStatusAndIsDeletedFalseAndOrgId(DecisionStatus.FAILED, orgId);
+        } else {
+            toReview = candidateRepository.countByStatusAndIsDeletedFalse(DecisionStatus.TO_REVIEW);
+            failed = candidateRepository.countByStatusAndIsDeletedFalse(DecisionStatus.FAILED);
+        }
         dto.setFunnelUploaded(totalCandidates);
         dto.setFunnelScored(totalScored);
         dto.setFunnelToReview(toReview);
@@ -78,14 +98,20 @@ public class DashboardServiceImpl implements DashboardService {
         // === Area Chart: Daily trends (30 days) ===
         Instant since30Days = Instant.now().minus(Duration.ofDays(30));
 
-        List<Object[]> dailyCandidates = candidateRepository.countDailyCreatedSince(since30Days);
+        List<Object[]> dailyCandidates = orgId != null
+                ? candidateRepository.countDailyCreatedSinceAndOrgId(since30Days, orgId)
+                : candidateRepository.countDailyCreatedSince(since30Days);
         dto.setCandidateTrend(toDailyCounts(dailyCandidates));
 
-        List<Object[]> dailyScores = scoreResultRepository.countDailyScoredSince(since30Days);
+        List<Object[]> dailyScores = orgId != null
+                ? scoreResultRepository.countDailyScoredSinceAndOrgId(since30Days, orgId)
+                : scoreResultRepository.countDailyScoredSince(since30Days);
         dto.setScoreTrend(toDailyCounts(dailyScores));
 
         // === Histogram: Score distribution ===
-        List<Object[]> distRows = scoreResultRepository.findScoreDistribution();
+        List<Object[]> distRows = orgId != null
+                ? scoreResultRepository.findScoreDistributionByOrgId(orgId)
+                : scoreResultRepository.findScoreDistribution();
         List<ScoreBucket> scoreBuckets = distRows.stream()
                 .map(row -> new ScoreBucket((String) row[0], (Long) row[1]))
                 .collect(Collectors.toList());
@@ -94,12 +120,16 @@ public class DashboardServiceImpl implements DashboardService {
         // === Donut: Recommendation breakdown ===
         Map<String, Long> recMap = new LinkedHashMap<>();
         for (String rec : List.of("STRONG_YES", "YES", "MAYBE", "NO", "STRONG_NO")) {
-            recMap.put(rec, scoreResultRepository.countByRecommendation(rec));
+            recMap.put(rec, orgId != null
+                    ? scoreResultRepository.countByRecommendationAndOrgId(rec, orgId)
+                    : scoreResultRepository.countByRecommendation(rec));
         }
         dto.setRecommendationBreakdown(recMap);
 
         // === Avg Scores ===
-        Object[] avgScores = scoreResultRepository.findAvgScores();
+        Object[] avgScores = orgId != null
+                ? scoreResultRepository.findAvgScoresByOrgId(orgId)
+                : scoreResultRepository.findAvgScores();
         if (avgScores != null && avgScores.length == 3) {
             dto.setAvgSkillsScore(toDouble(avgScores[0]));
             dto.setAvgExpScore(toDouble(avgScores[1]));
@@ -107,7 +137,10 @@ public class DashboardServiceImpl implements DashboardService {
         }
 
         // === Recent Activities (from batches) ===
-        List<Batch> recentBatches = batchRepository.findTop10ByOrderByCreatedAtDesc();
+        List<Batch> recentBatches = orgId != null
+                ? batchRepository.findTop10ByJobOrganizationOrganizationIdOrderByCreatedAtDesc(orgId)
+                : batchRepository.findTop10ByOrderByCreatedAtDesc();
+
         List<RecentActivity> activities = recentBatches.stream()
                 .map(batch -> {
                     String action;
@@ -138,7 +171,7 @@ public class DashboardServiceImpl implements DashboardService {
         dto.setRecentActivities(activities);
 
         // === AI-HR Agreement Analytics ===
-        buildAgreementAnalytics(dto);
+        buildAgreementAnalytics(dto, orgId);
 
         return dto;
     }
@@ -146,9 +179,11 @@ public class DashboardServiceImpl implements DashboardService {
     private static final Set<String> AI_PASS_RECS = Set.of("STRONG_YES", "YES");
     private static final Set<String> AI_FAIL_RECS = Set.of("NO", "STRONG_NO");
 
-    private void buildAgreementAnalytics(DashboardDTO dto) {
+    private void buildAgreementAnalytics(DashboardDTO dto, Long orgId) {
         // 1. Agreement Matrix
-        List<Object[]> matrixRows = scoreResultRepository.findAgreementMatrix();
+        List<Object[]> matrixRows = orgId != null
+                ? scoreResultRepository.findAgreementMatrixByOrgId(orgId)
+                : scoreResultRepository.findAgreementMatrix();
 
         long aiPassHrPass = 0, aiPassHrFail = 0, aiFailHrPass = 0, aiFailHrFail = 0, aiUncertain = 0;
 
@@ -183,7 +218,9 @@ public class DashboardServiceImpl implements DashboardService {
         dto.setAgreementSummary(summary);
 
         // 2. Agreement By Job
-        List<Object[]> jobRows = scoreResultRepository.findAgreementByJob();
+        List<Object[]> jobRows = orgId != null
+                ? scoreResultRepository.findAgreementByJobAndOrgId(orgId)
+                : scoreResultRepository.findAgreementByJob();
         Map<Long, DashboardDTO.AgreementByJob> jobMap = new LinkedHashMap<>();
 
         for (Object[] row : jobRows) {
@@ -221,7 +258,9 @@ public class DashboardServiceImpl implements DashboardService {
         dto.setAgreementByJob(agreementByJob);
 
         // 3. Disagreement Log (with HR notes)
-        List<Object[]> logRows = scoreResultRepository.findDisagreementLog();
+        List<Object[]> logRows = orgId != null
+                ? scoreResultRepository.findDisagreementLogByOrgId(orgId)
+                : scoreResultRepository.findDisagreementLog();
         List<DashboardDTO.DisagreementEntry> disagreementLog = logRows.stream()
                 .limit(10)
                 .map(row -> new DashboardDTO.DisagreementEntry(

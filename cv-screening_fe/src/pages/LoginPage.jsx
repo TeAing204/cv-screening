@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { MdEmail, MdLock } from 'react-icons/md'
 import logoImg from '../assets/logo.png'
-import { loginThunk } from '../app/slices/authSlice'
+import { loginThunk, clearError } from '../app/slices/authSlice'
 import { Link } from 'react-router-dom'
 
 export default function LoginPage() {
@@ -28,6 +28,7 @@ export default function LoginPage() {
   }, [error])
 
   const onSubmit = async (data) => {
+    dispatch(clearError())
     const res = await dispatch(loginThunk({ ...data, rememberMe }))
     if (!res.error) {
       toast.success('Đăng nhập thành công!')
@@ -127,7 +128,8 @@ export default function LoginPage() {
           </form>
 
           <p className="mt-8 text-center text-sm text-slate-600 font-medium">
-            Chưa có tài khoản? <a href="#" className="text-[#137fec] font-bold hover:underline">Yêu cầu truy cập</a>
+            Chưa có tài khoản doanh nghiệp?{' '}
+            <Link to="/signup-business" className="text-[#137fec] font-bold hover:underline">Đăng ký ngay</Link>
           </p>
         </div>
       </div>

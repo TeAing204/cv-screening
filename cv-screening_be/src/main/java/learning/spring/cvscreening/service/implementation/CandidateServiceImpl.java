@@ -9,6 +9,7 @@ import learning.spring.cvscreening.repository.CandidateRepository;
 import learning.spring.cvscreening.repository.DecisionRepository;
 import learning.spring.cvscreening.repository.JobRepository;
 import learning.spring.cvscreening.repository.ScoreResultRepository;
+import learning.spring.cvscreening.exception.APIException;
 import learning.spring.cvscreening.exception.ResourceNotFoundException;
 import learning.spring.cvscreening.model.Candidate;
 import learning.spring.cvscreening.model.Decision;
@@ -24,10 +25,13 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.Arrays;
 
 @Service
 public class CandidateServiceImpl implements CandidateService {
@@ -45,7 +49,26 @@ public class CandidateServiceImpl implements CandidateService {
     private DecisionRepository decisionRepository;
 
     @Autowired
+    private learning.spring.cvscreening.repository.CvFileRepository cvFileRepository;
+
+    @Autowired
+    private learning.spring.cvscreening.service.interfaces.BatchService batchService;
+
+    @Autowired
+    private learning.spring.cvscreening.repository.BatchRepository batchRepository;
+
+    @Autowired
+    private learning.spring.cvscreening.service.interfaces.NotificationService notificationService;
+
+    @Autowired
     private ModelMapper modelMapper;
+
+    private static final long MAX_FILE_SIZE = 10 * 1024 * 1024L; // 10MB
+    private static final List<String> ALLOWED_TYPES = Arrays.asList(
+            "application/pdf",
+            "application/msword",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    );
 
     @Override
     public CandidateResponse listCandidatesByJob(Long jobId, String search, DecisionStatus status,
@@ -60,8 +83,8 @@ public class CandidateServiceImpl implements CandidateService {
             sortProperty = "c." + sortBy;
         }
 
-        Sort sort = sortOrder.equalsIgnoreCase("asc") ? Sort.by(sortProperty).ascending()
-                : Sort.by(sortProperty).descending();
+        Sort sort = sortOrder.equalsIgnoreCase("asc") ? org.springframework.data.jpa.domain.JpaSort.unsafe(Sort.Direction.ASC, sortProperty)
+                : org.springframework.data.jpa.domain.JpaSort.unsafe(Sort.Direction.DESC, sortProperty);
         Pageable pageable = PageRequest.of(pageNumber, pageSize, sort);
 
         Page<Candidate> page = candidateRepository.findByJobWithFilters(
@@ -69,6 +92,10 @@ public class CandidateServiceImpl implements CandidateService {
 
         List<CandidateDTO> dtos = page.getContent().stream().map(c -> {
             CandidateDTO dto = modelMapper.map(c, CandidateDTO.class);
+            if (c.getCvFile() != null) {
+                dto.setCvFileStatus(c.getCvFile().getStatus() != null ? c.getCvFile().getStatus().name() : null);
+                dto.setCvFileErrorMessage(c.getCvFile().getErrorMessage());
+            }
             ScoreResult sr = scoreResultRepository.findByCandidateCandidateId(c.getCandidateId()).orElse(null);
             if (sr != null) {
                 dto.setSkillsScore(sr.getSkillsScore());
@@ -251,5 +278,101 @@ public class CandidateServiceImpl implements CandidateService {
 
         // 3. XÃ³a Candidate
         candidateRepository.deleteAllById(candidateIds);
+    }
+
+    @Override
+    public void reEvaluateCandidate(Long candidateId) {
+        Candidate candidate = candidateRepository.findById(candidateId)
+                .orElseThrow(() -> new ResourceNotFoundException("Candidate", "candidateId", candidateId));
+
+        learning.spring.cvscreening.model.CvFile cvFile = candidate.getCvFile();
+        if (cvFile == null) {
+            throw new learning.spring.cvscreening.exception.APIException("Ứng viên không có CV file đính kèm.");
+        }
+
+        // Reset status
+        cvFile.setStatus(learning.spring.cvscreening.model.ProcessingStatus.QUEUED);
+        cvFile.setErrorMessage(null);
+        cvFileRepository.save(cvFile);
+
+        // Remove previous ScoreResult
+        scoreResultRepository.findByCandidateCandidateId(candidateId)
+                .ifPresent(scoreResultRepository::delete);
+
+        // Trigger pipeline again
+        batchService.processSingleCvPipeline(cvFile.getCvFileId());
+    }
+
+    @Override
+    public void applyJob(Long jobId, MultipartFile file, String fullName, String email, String phone, String linkedin, String coverLetter) {
+        // 1. Validate job tồn tại và đang OPEN
+        Job job = jobRepository.findById(jobId)
+                .orElseThrow(() -> new ResourceNotFoundException("Job", "id", jobId));
+
+        if (job.isDeleted() || job.getStatus() != JobStatus.OPEN) {
+            throw new APIException("Vị trí tuyển dụng này hiện không nhận hồ sơ.");
+        }
+
+        // 2. Validate file upload
+        if (file == null || file.isEmpty()) {
+            throw new APIException("Vui lòng đính kèm file CV.");
+        }
+        if (file.getSize() > MAX_FILE_SIZE) {
+            throw new APIException("File CV không được vượt quá 10MB.");
+        }
+        String contentType = file.getContentType();
+        if (contentType == null || !ALLOWED_TYPES.contains(contentType)) {
+            throw new APIException("Chỉ chấp nhận file PDF hoặc Word (.doc, .docx).");
+        }
+
+        // 3. Tìm hoặc tạo "Public Applications" batch cho job này
+        learning.spring.cvscreening.model.Batch applyBatch;
+        List<learning.spring.cvscreening.model.Batch> jobBatches = batchRepository.findByJobJobId(jobId);
+        Optional<learning.spring.cvscreening.model.Batch> existingApplyBatch = jobBatches.stream()
+                .filter(b -> "Public Applications".equals(b.getProgressMessage())
+                        && b.getStatus() != learning.spring.cvscreening.model.ProcessingStatus.FAILED)
+                .findFirst();
+
+        if (existingApplyBatch.isPresent()) {
+            applyBatch = existingApplyBatch.get();
+            if (applyBatch.getStatus() == learning.spring.cvscreening.model.ProcessingStatus.DONE) {
+                applyBatch.setStatus(learning.spring.cvscreening.model.ProcessingStatus.CREATED);
+                batchRepository.save(applyBatch);
+            }
+        } else {
+            applyBatch = new learning.spring.cvscreening.model.Batch();
+            applyBatch.setJob(job);
+            applyBatch.setStatus(learning.spring.cvscreening.model.ProcessingStatus.CREATED);
+            applyBatch.setProgressMessage("Public Applications");
+            applyBatch = batchRepository.save(applyBatch);
+        }
+
+        try {
+            // 4. Upload file vào batch
+            learning.spring.cvscreening.model.CvFile cvFile = batchService.uploadFile(applyBatch.getBatchId(), file);
+
+            // 5. Lưu thông tin ứng viên
+            Candidate candidate = new Candidate();
+            candidate.setCvFile(cvFile);
+            candidate.setDisplayName(fullName);
+            candidate.setEmail(email);
+            candidate.setPhone(phone);
+            candidate.setLinkedin(linkedin);
+            candidate.setCoverLetter(coverLetter);
+            candidate.setSource(learning.spring.cvscreening.model.CandidateSource.APPLIED);
+            candidate.setStatus(DecisionStatus.TO_REVIEW);
+            candidateRepository.save(candidate);
+
+            // 6. Kích hoạt AI Pipeline độc lập cho CV này (@Async)
+            batchService.processSingleCvPipeline(cvFile.getCvFileId());
+
+            // 7. Tạo thông báo cho HR
+            String title = "Ứng viên mới: " + fullName;
+            String message = "Vừa ứng tuyển vào vị trí " + job.getTitle();
+            String link = "/candidates/" + candidate.getCandidateId();
+            notificationService.createNotification(job.getOrganization().getOrganizationId(), title, message, link);
+        } catch (Exception e) {
+            throw new APIException("Lỗi khi xử lý file tải lên: " + e.getMessage());
+        }
     }
 }
