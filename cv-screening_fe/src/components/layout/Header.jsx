@@ -615,10 +615,6 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
           )}
         </div>
 
-        <button className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg">
-          <MdChatBubble size={22} />
-        </button>
-
         {/* Theme Toggle Button */}
         <button
           onClick={() => {

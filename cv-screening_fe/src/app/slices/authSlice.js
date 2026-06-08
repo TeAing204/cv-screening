@@ -8,6 +8,13 @@ export const loginThunk = createAsyncThunk(
       const response = await authApi.signin(email, password, rememberMe)
       return response.data
     } catch (err) {
+      if (err.response?.data?.accountDisabled) {
+        return rejectWithValue({
+          message: err.response.data.message,
+          accountDisabled: true,
+          email
+        })
+      }
       return rejectWithValue(err.response?.data?.message || 'Login failed')
     }
   }
@@ -70,7 +77,9 @@ const authSlice = createSlice({
       })
       .addCase(loginThunk.rejected, (state, action) => {
         state.loading = false
-        state.error = action.payload
+        state.error = typeof action.payload === 'object' && action.payload !== null 
+          ? action.payload.message 
+          : action.payload
       })
       // Logout
       .addCase(logoutThunk.fulfilled, (state) => {

@@ -55,11 +55,15 @@ html.theme-transition *::after {
 
 /* ─── Global Form Element Styling ─── */
 /* Color scheme follows theme for native elements (date pickers, etc) */
-input, select, textarea {
+input,
+select,
+textarea {
   color-scheme: light;
 }
 
-.dark input, .dark select, .dark textarea {
+.dark input,
+.dark select,
+.dark textarea {
   color-scheme: dark;
 }
 
@@ -122,4 +126,22 @@ input[type="radio"] {
 
 button {
   cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.global-ripple {
+  position: absolute;
+  border-radius: 50%;
+  transform: scale(0);
+  animation: ripple-animation 600ms linear;
+  background-color: rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+}
+
+@keyframes ripple-animation {
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
 }

@@ -32,6 +32,10 @@ export default function LoginPage() {
     const res = await dispatch(loginThunk({ ...data, rememberMe }))
     if (!res.error) {
       toast.success('Đăng nhập thành công!')
+    } else {
+      if (res.payload && res.payload.accountDisabled) {
+        navigate(`/verify-email?email=${encodeURIComponent(res.payload.email)}`)
+      }
     }
   }
 

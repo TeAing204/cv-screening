@@ -93,6 +93,35 @@ export default function App() {
     dispatch(fetchCurrentUser())
   }, [dispatch])
 
+  // Global click ripple effect cho tất cả thẻ button
+  useEffect(() => {
+    const createRipple = (e) => {
+      const button = e.target.closest('button');
+      if (!button) return;
+
+      const circle = document.createElement('span');
+      const diameter = Math.max(button.clientWidth, button.clientHeight);
+      const radius = diameter / 2;
+      const rect = button.getBoundingClientRect();
+
+      circle.style.width = circle.style.height = `${diameter}px`;
+      circle.style.left = `${e.clientX - rect.left - radius}px`;
+      circle.style.top = `${e.clientY - rect.top - radius}px`;
+      circle.classList.add('global-ripple');
+
+      button.appendChild(circle);
+
+      setTimeout(() => {
+        if (button.contains(circle)) {
+          circle.remove();
+        }
+      }, 600);
+    };
+
+    document.addEventListener('mousedown', createRipple);
+    return () => document.removeEventListener('mousedown', createRipple);
+  }, []);
+
   // Chờ cho đến khi kiểm tra auth xong mới render Router để tránh chớp trang login
   if (!isInitialized) {
     return (
