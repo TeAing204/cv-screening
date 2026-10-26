@@ -41,7 +41,9 @@ public class AuthTokenFilter extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             }
         } catch (Exception e) {
-            logger.error("Cannot set user authentication: {}", e.getMessage());
+            logger.warn("Cannot set user authentication (stale/invalid token cleared): {}", e.getMessage());
+            // Xóa cookie JWT hỏng để tránh lỗi lặp lại ở các request tiếp theo
+            response.addHeader("Set-Cookie", jwtUtils.getCleanCookie().toString());
         }
         filterChain.doFilter(request, response);
     }

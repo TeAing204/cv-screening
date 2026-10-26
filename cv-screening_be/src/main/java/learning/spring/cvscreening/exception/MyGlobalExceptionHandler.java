@@ -47,6 +47,17 @@ public class MyGlobalExceptionHandler {
         return new ResponseEntity<>(new APIResponse("Không có quyền thực hiện hành động này", false), HttpStatus.FORBIDDEN);
     }
 
+    // Lưới an toàn: xử lý AuthenticationException rò rỉ ra ngoài controller
+    @ExceptionHandler(org.springframework.security.authentication.DisabledException.class)
+    public ResponseEntity<APIResponse> handleDisabledException(org.springframework.security.authentication.DisabledException ex) {
+        return new ResponseEntity<>(new APIResponse("Tài khoản đã bị vô hiệu hóa", false), HttpStatus.FORBIDDEN);
+    }
+
+    @ExceptionHandler(org.springframework.security.core.AuthenticationException.class)
+    public ResponseEntity<APIResponse> handleAuthenticationException(org.springframework.security.core.AuthenticationException ex) {
+        return new ResponseEntity<>(new APIResponse("Xác thực thất bại", false), HttpStatus.UNAUTHORIZED);
+    }
+
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<APIResponse> handleRuntimeException(RuntimeException ex) {
         return new ResponseEntity<>(new APIResponse(ex.getMessage(), false), HttpStatus.INTERNAL_SERVER_ERROR);

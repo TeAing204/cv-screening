@@ -1,19 +1,29 @@
 import React, { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import { MdEmail, MdLock } from 'react-icons/md'
 import logoImg from '../assets/logo.png'
-import { loginThunk, clearError } from '../app/slices/authSlice'
+import { loginThunk, logoutThunk, clearError } from '../app/slices/authSlice'
 import { Link } from 'react-router-dom'
 
 export default function LoginPage() {
   const { register, handleSubmit, formState: { errors } } = useForm()
   const dispatch = useDispatch()
   const navigate = useNavigate()
-  const { loading, error, isLoggedIn } = useSelector((state) => state.auth)
+  const location = useLocation()
+  const { loading, isLoggedIn } = useSelector((state) => state.auth)
   const [rememberMe, setRememberMe] = useState(false)
+
+  // Xóa error cũ trong Redux và hiển thị toast kích hoạt nếu được redirect từ verify-email
+  useEffect(() => {
+    dispatch(clearError())
+    if (location.state?.verifySuccess) {
+      toast.success('Đã kích hoạt tài khoản thành công! Bạn có thể đăng nhập ngay.')
+      window.history.replaceState({}, document.title)
+    }
+  }, [])
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -21,11 +31,6 @@ export default function LoginPage() {
     }
   }, [isLoggedIn, navigate])
 
-  useEffect(() => {
-    if (error) {
-      toast.error(error)
-    }
-  }, [error])
 
   const onSubmit = async (data) => {
     dispatch(clearError())
@@ -34,7 +39,15 @@ export default function LoginPage() {
       toast.success('Đăng nhập thành công!')
     } else {
       if (res.payload && res.payload.accountDisabled) {
+        // Xóa cookie JWT cũ (nếu có) trước khi chuyển sang trang xác nhận
+        try { await dispatch(logoutThunk()) } catch { /* bỏ qua */ }
         navigate(`/verify-email?email=${encodeURIComponent(res.payload.email)}`)
+      } else {
+        // Hiển thị lỗi đăng nhập (email/mật khẩu sai, v.v.)
+        const msg = typeof res.payload === 'object'
+          ? res.payload?.message
+          : res.payload
+        if (msg) toast.error(msg)
       }
     }
   }

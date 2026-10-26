@@ -69,6 +69,7 @@ public class AuthController {
             map.put("message", "Tài khoản chưa được kích hoạt. Vui lòng kiểm tra email để xác nhận tài khoản.");
             map.put("status", false);
             map.put("accountDisabled", true);
+            map.put("email", loginRequest.getEmail());
             return new ResponseEntity<>(map, HttpStatus.FORBIDDEN);
         } catch (AuthenticationException e) {
             Map<String, Object> map = new HashMap<>();
@@ -79,6 +80,18 @@ public class AuthController {
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
         UserDetailsImpl userDetails = (UserDetailsImpl) authentication.getPrincipal();
+
+        // Kiểm tra tổ chức có bị vô hiệu hóa không
+        if (userDetails.getOrganizationId() != null) {
+            User dbUser = userRepository.findById(userDetails.getId()).orElse(null);
+            if (dbUser != null && dbUser.getOrganization() != null && dbUser.getOrganization().isSuspended()) {
+                Map<String, Object> map = new HashMap<>();
+                map.put("message", "Tổ chức của bạn đã bị vô hiệu hóa. Vui lòng liên hệ quản trị viên hệ thống.");
+                map.put("status", false);
+                map.put("organizationSuspended", true);
+                return new ResponseEntity<>(map, HttpStatus.FORBIDDEN);
+            }
+        }
 
         ResponseCookie jwtCookie = jwtUtils.generateJwtCookie(userDetails, loginRequest.isRememberMe());
 
@@ -127,12 +140,9 @@ public class AuthController {
                 .map(GrantedAuthority::getAuthority)
                 .toList();
 
-        // Lấy email từ DB
-        String email = userRepository.findById(userDetails.getId())
-                .map(User::getEmail).orElse("");
-
-        // Lấy mustChangePassword từ DB
+        // Lấy thông tin mới nhất từ DB (1 query duy nhất)
         User dbUser = userRepository.findById(userDetails.getId()).orElse(null);
+        String email = dbUser != null ? dbUser.getEmail() : "";
         boolean mustChange = dbUser != null && Boolean.TRUE.equals(dbUser.getMustChangePassword());
 
         UserInfoResponse response = new UserInfoResponse(userDetails.getId(), userDetails.getUsername(), email, roles,

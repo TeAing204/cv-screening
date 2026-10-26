@@ -235,7 +235,7 @@ export default function SignupBusinessPage() {
                       <input className="w-full h-[48px] px-4 pr-12 rounded-lg border border-slate-200 bg-white font-medium outline-none focus:border-[#137fec] focus:ring-4 focus:ring-[#137fec]/10 transition-all"
                         id="adminPassword" name="adminPassword" value={formData.adminPassword} onChange={handleChange}
                         placeholder="••••••••" required minLength={6} type={showPassword ? 'text' : 'password'} />
-                      <button className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#137fec] transition-colors"
+                      <button className="!absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#137fec] transition-colors"
                         type="button" onClick={() => setShowPassword(!showPassword)}>
                         {showPassword ? <MdVisibilityOff size={20} /> : <MdVisibility size={20} />}
                       </button>

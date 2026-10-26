@@ -12,5 +12,7 @@ public interface OrganizationService {
     OrganizationDTO getOrganizationDetailById(Long id);
     OrganizationDTO updateOrganization(Long id, OrganizationDTO dto);
     void deleteOrganization(Long id);
+    OrganizationDTO suspendOrganization(Long id);
+    OrganizationDTO unsuspendOrganization(Long id);
     OrganizationDTO getStats();
 }

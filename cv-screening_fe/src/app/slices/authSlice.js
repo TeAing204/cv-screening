@@ -34,10 +34,20 @@ export const logoutThunk = createAsyncThunk(
 export const fetchCurrentUser = createAsyncThunk(
   'auth/fetchCurrentUser',
   async (_, { rejectWithValue }) => {
+    // Kiểm tra flag trước — nếu chưa từng login thì không gọi API (tránh 401 đỏ trong console)
+    if (!localStorage.getItem('auth_session')) {
+      return rejectWithValue('Not authenticated')
+    }
     try {
       const response = await authApi.getMe()
+      // Nếu response là 401 (validateStatus cho phép) hoặc data không có id → chưa đăng nhập
+      if (!response.data?.id) {
+        localStorage.removeItem('auth_session')
+        return rejectWithValue('Not authenticated')
+      }
       return response.data
     } catch {
+      localStorage.removeItem('auth_session')
       return rejectWithValue('Not authenticated')
     }
   }
@@ -62,6 +72,13 @@ const authSlice = createSlice({
         state.user = { ...state.user, ...action.payload }
       }
     },
+    // Force logout khi token hết hạn (không cần gọi API signout vì token đã invalid)
+    forceLogout(state) {
+      state.user = null
+      state.isLoggedIn = false
+      state.error = null
+      localStorage.removeItem('auth_session')
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -74,17 +91,26 @@ const authSlice = createSlice({
         state.loading = false
         state.isLoggedIn = true
         state.user = action.payload
+        localStorage.setItem('auth_session', 'true')
       })
       .addCase(loginThunk.rejected, (state, action) => {
         state.loading = false
-        state.error = typeof action.payload === 'object' && action.payload !== null 
-          ? action.payload.message 
-          : action.payload
+        // Nếu tài khoản bị disabled, xóa user/session cũ khỏi Redux
+        if (typeof action.payload === 'object' && action.payload?.accountDisabled) {
+          state.user = null
+          state.isLoggedIn = false
+          state.error = action.payload.message
+        } else {
+          state.error = typeof action.payload === 'object' && action.payload !== null
+            ? action.payload.message
+            : action.payload
+        }
       })
       // Logout
       .addCase(logoutThunk.fulfilled, (state) => {
         state.user = null
         state.isLoggedIn = false
+        localStorage.removeItem('auth_session')
       })
       // Fetch current user
       .addCase(fetchCurrentUser.pending, (state) => {
@@ -105,5 +131,5 @@ const authSlice = createSlice({
   },
 })
 
-export const { clearError, updateUser } = authSlice.actions
+export const { clearError, updateUser, forceLogout } = authSlice.actions
 export default authSlice.reducer

@@ -37,6 +37,11 @@ public class Organization {
     @Column(nullable = false)
     private Integer cvQuota = 100;
 
+    @Column(nullable = false)
+    private boolean suspended = false;
+
+    private Instant suspendedAt;
+
     private Instant createdAt;
 
     @PrePersist

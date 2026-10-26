@@ -14,7 +14,10 @@ const authApi = {
     axiosClient.post('/auth/signout'),
 
   getMe: () =>
-    axiosClient.get('/auth/user'),
+    axiosClient.get('/auth/user', {
+      // 401 là behavior bình thường khi chưa đăng nhập → không throw lỗi đỏ ra console
+      validateStatus: (status) => status === 200 || status === 401,
+    }),
 
   // Password Reset
   forgotPassword: (email) =>

@@ -157,9 +157,10 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // Fetch Notifications
+  // Fetch Notifications (chỉ fetch cho ADMIN và HR, không phải SUPER_ADMIN)
   useEffect(() => {
     if (!user) return
+    if (user?.roles?.includes('ROLE_SUPER_ADMIN')) return // SUPER_ADMIN không có notification theo org
     const fetchUnreadCount = async () => {
       try {
         const res = await notificationApi.getUnreadCount()
@@ -174,6 +175,7 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
   }, [user])
 
   const handleNotifToggle = async () => {
+    if (user?.roles?.includes('ROLE_SUPER_ADMIN')) return // SUPER_ADMIN không có notification
     setIsNotifOpen(!isNotifOpen)
     if (!isNotifOpen) {
       setNotifLoading(true)
@@ -267,6 +269,11 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
   const history = getSearchHistory()
   const showDropdown = isOpen && (hasResults || loading || (showHistory && history.length > 0))
 
+  const isSuperAdmin = user?.roles?.includes('ROLE_SUPER_ADMIN')
+  const searchPlaceholder = isSuperAdmin
+    ? 'Tìm tổ chức, người dùng...'
+    : 'Tìm công việc, ứng viên...'
+
   let itemCounter = -1
 
   return (
@@ -295,7 +302,7 @@ export default function Header({ isCollapsed, setIsCollapsed, setIsMobileOpen })
           <input
             ref={inputRef}
             className="w-full pl-10 pr-20 py-2 bg-slate-100 dark:bg-slate-800 border-none rounded-lg text-sm focus:ring-2 focus:ring-[#137fec] focus:bg-white dark:focus:bg-slate-700 transition-all placeholder:text-slate-500 outline-none"
-            placeholder="Tìm công việc, ứng viên..."
+            placeholder={searchPlaceholder}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}

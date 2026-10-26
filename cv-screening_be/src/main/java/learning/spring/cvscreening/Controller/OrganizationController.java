@@ -57,6 +57,16 @@ public class OrganizationController {
         return new ResponseEntity<>("Đã xóa tổ chức thành công", HttpStatus.OK);
     }
 
+    @PatchMapping("/{id}/suspend")
+    public ResponseEntity<OrganizationDTO> suspendOrganization(@PathVariable Long id) {
+        return new ResponseEntity<>(organizationService.suspendOrganization(id), HttpStatus.OK);
+    }
+
+    @PatchMapping("/{id}/unsuspend")
+    public ResponseEntity<OrganizationDTO> unsuspendOrganization(@PathVariable Long id) {
+        return new ResponseEntity<>(organizationService.unsuspendOrganization(id), HttpStatus.OK);
+    }
+
     @GetMapping("/stats")
     public ResponseEntity<OrganizationDTO> getGlobalStats() {
         return new ResponseEntity<>(organizationService.getStats(), HttpStatus.OK);

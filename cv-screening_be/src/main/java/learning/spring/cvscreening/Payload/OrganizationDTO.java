@@ -18,6 +18,8 @@ public class OrganizationDTO {
     private String planType;
     private Integer cvQuota;
     private Instant createdAt;
+    private boolean suspended;
+    private Instant suspendedAt;
 
     // Thống kê — chỉ dùng trong response (Super Admin dashboard)
     private Long userCount;

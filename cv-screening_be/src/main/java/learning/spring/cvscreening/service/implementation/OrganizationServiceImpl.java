@@ -206,8 +206,54 @@ public class OrganizationServiceImpl implements OrganizationService {
         if (!organizationRepository.existsById(id)) {
             throw new ResourceNotFoundException("Organization", "id", id);
         }
-        // CASCADE sẽ tự xóa Jobs, Users liên quan (trong thực tế cần cẩn thận hơn)
-        organizationRepository.deleteById(id);
+        // Không cho phép hard delete nữa — dùng suspend thay thế
+        throw new APIException("Không hỗ trợ xóa vĩnh viễn tổ chức. Vui lòng sử dụng chức năng Vô hiệu hóa.");
+    }
+
+    @Override
+    @Transactional
+    public OrganizationDTO suspendOrganization(Long id) {
+        Organization org = organizationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization", "id", id));
+
+        if (org.isSuspended()) {
+            throw new APIException("Tổ chức này đã bị vô hiệu hóa trước đó.");
+        }
+
+        org.setSuspended(true);
+        org.setSuspendedAt(java.time.Instant.now());
+        organizationRepository.save(org);
+
+        // Disable tất cả user thuộc tổ chức này
+        userRepository.findByOrganizationOrganizationId(id).forEach(user -> {
+            user.setEnabled(false);
+            userRepository.save(user);
+        });
+
+        return toDTOWithStats(org);
+    }
+
+    @Override
+    @Transactional
+    public OrganizationDTO unsuspendOrganization(Long id) {
+        Organization org = organizationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Organization", "id", id));
+
+        if (!org.isSuspended()) {
+            throw new APIException("Tổ chức này đang hoạt động bình thường.");
+        }
+
+        org.setSuspended(false);
+        org.setSuspendedAt(null);
+        organizationRepository.save(org);
+
+        // Re-enable tất cả user thuộc tổ chức này
+        userRepository.findByOrganizationOrganizationId(id).forEach(user -> {
+            user.setEnabled(true);
+            userRepository.save(user);
+        });
+
+        return toDTOWithStats(org);
     }
 
     @Override

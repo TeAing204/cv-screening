@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { useSelector } from 'react-redux'
 import { MdAdd, MdMoreVert, MdPeople, MdTrendingUp, MdSchedule, MdCheckCircle, MdContentCopy } from 'react-icons/md'
 import toast from 'react-hot-toast'
 import jobApi from '../api/jobApi'
@@ -9,6 +10,8 @@ import ConfirmDialog from '../components/ui/ConfirmDialog'
 
 export default function HomePage() {
   const navigate = useNavigate()
+  const { user } = useSelector((state) => state.auth)
+  const isAdmin = user?.roles?.includes('ROLE_ADMIN') || user?.roles?.includes('ROLE_SUPER_ADMIN')
   const [jobs, setJobs] = useState([])
   const [page, setPage] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
@@ -65,9 +68,13 @@ export default function HomePage() {
 
   const handleSoftDeleteClick = (e, jobId) => {
     e.stopPropagation()
+    setOpenDropdownId(null)
+    if (!isAdmin) {
+      toast.error('Chỉ tài khoản Quản trị viên mới có quyền xóa!')
+      return
+    }
     setJobToDelete(jobId)
     setDeleteDialogOpen(true)
-    setOpenDropdownId(null)
   }
 
   const handleConfirmDelete = async () => {
@@ -82,7 +89,11 @@ export default function HomePage() {
         fetchJobs(page)
       }
     } catch (err) {
-      toast.error('Lỗi khi xóa công việc')
+      if (err.response?.status === 403) {
+        toast.error('Bạn không có quyền xóa công việc. Chỉ Admin mới có quyền thực hiện!')
+      } else {
+        toast.error(err.response?.data?.message || 'Lỗi khi xóa công việc')
+      }
     } finally {
       setIsDeleting(false)
       setDeleteDialogOpen(false)

@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import {
   MdApartment, MdDomain, MdGroup, MdWork, MdDescription,
-  MdSearch, MdFilterList, MdVisibility, MdEdit, MdDelete,
+  MdSearch, MdFilterList, MdVisibility, MdEdit, MdBlock,
   MdClose, MdWarning, MdInfo, MdHistory, MdTrendingUp,
-  MdChevronLeft, MdChevronRight, MdAddBusiness
+  MdChevronLeft, MdChevronRight, MdAddBusiness, MdCheckCircle
 } from 'react-icons/md';
 import organizationApi from '../api/organizationApi';
+import axiosClient from '../api/axiosClient';
 import toast from 'react-hot-toast';
 
 export default function SuperAdminOrganizationsPage() {
@@ -22,10 +23,11 @@ export default function SuperAdminOrganizationsPage() {
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [selectedOrg, setSelectedOrg] = useState(null);
   
-  // Modal xóa
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [orgToDelete, setOrgToDelete] = useState(null);
-  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  // Modal vô hiệu hóa
+  const [isSuspendModalOpen, setIsSuspendModalOpen] = useState(false);
+  const [orgToSuspend, setOrgToSuspend] = useState(null);
+  const [suspendConfirmText, setSuspendConfirmText] = useState('');
+  const [suspendLoading, setSuspendLoading] = useState(false);
 
   // Modal tạo mới
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -34,6 +36,7 @@ export default function SuperAdminOrganizationsPage() {
     adminUsername: '', adminEmail: '', adminPassword: ''
   });
   const [createLoading, setCreateLoading] = useState(false);
+  const [isSlugManuallyEdited, setIsSlugManuallyEdited] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -66,6 +69,39 @@ export default function SuperAdminOrganizationsPage() {
     }
   };
 
+  const generateSlug = (name) => {
+    return name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[đĐ]/g, 'd')
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9\s-]/g, '')
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+      .replace(/^-|-$/g, '');
+  };
+
+  const handleOrgNameChange = (e) => {
+    const name = e.target.value;
+    if (!isSlugManuallyEdited) {
+      setCreateData(prev => ({ ...prev, orgName: name, orgSlug: generateSlug(name) }));
+    } else {
+      setCreateData(prev => ({ ...prev, orgName: name }));
+    }
+  };
+
+  const handleSlugChange = (e) => {
+    const val = e.target.value;
+    setIsSlugManuallyEdited(true);
+    setCreateData(prev => ({ ...prev, orgSlug: val }));
+  };
+
+  const handleResetSlug = () => {
+    setIsSlugManuallyEdited(false);
+    setCreateData(prev => ({ ...prev, orgSlug: generateSlug(prev.orgName) }));
+  };
+
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     try {
@@ -74,6 +110,7 @@ export default function SuperAdminOrganizationsPage() {
       toast.success('Tạo tổ chức thành công');
       setIsCreateModalOpen(false);
       setCreateData({ orgName: '', orgSlug: '', orgDescription: '', adminUsername: '', adminEmail: '', adminPassword: '' });
+      setIsSlugManuallyEdited(false);
       fetchData();
       fetchStats();
     } catch (error) {
@@ -83,19 +120,32 @@ export default function SuperAdminOrganizationsPage() {
     }
   };
 
-  const handleDeleteConfirm = async () => {
-    if (deleteConfirmText !== orgToDelete.name) {
+  const handleSuspendConfirm = async () => {
+    if (suspendConfirmText !== orgToSuspend.name) {
       toast.error('Tên tổ chức xác nhận không khớp');
       return;
     }
     try {
-      await organizationApi.delete(orgToDelete.organizationId);
-      toast.success('Đã xóa tổ chức');
-      closeDeleteModal();
+      setSuspendLoading(true);
+      await organizationApi.suspend(orgToSuspend.organizationId);
+      toast.success('Đã vô hiệu hóa tổ chức');
+      closeSuspendModal();
       fetchData();
       fetchStats();
     } catch (error) {
-      toast.error('Lỗi khi xóa tổ chức');
+      toast.error(error.response?.data?.message || 'Lỗi khi vô hiệu hóa tổ chức');
+    } finally {
+      setSuspendLoading(false);
+    }
+  };
+
+  const handleUnsuspend = async (org) => {
+    try {
+      await organizationApi.unsuspend(org.organizationId);
+      toast.success(`Đã kích hoạt lại tổ chức ${org.name}`);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.message || 'Lỗi khi kích hoạt lại tổ chức');
     }
   };
 
@@ -109,15 +159,15 @@ export default function SuperAdminOrganizationsPage() {
     setTimeout(() => setSelectedOrg(null), 300);
   };
 
-  const openDeleteModal = (org) => {
-    setOrgToDelete(org);
-    setDeleteConfirmText('');
-    setIsDeleteModalOpen(true);
+  const openSuspendModal = (org) => {
+    setOrgToSuspend(org);
+    setSuspendConfirmText('');
+    setIsSuspendModalOpen(true);
   };
 
-  const closeDeleteModal = () => {
-    setIsDeleteModalOpen(false);
-    setOrgToDelete(null);
+  const closeSuspendModal = () => {
+    setIsSuspendModalOpen(false);
+    setOrgToSuspend(null);
   };
 
   const getInitials = (name) => {
@@ -233,6 +283,7 @@ export default function SuperAdminOrganizationsPage() {
             <thead>
               <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
                 <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Tổ chức</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Trạng thái</th>
                 <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Gói cước</th>
                 <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Người dùng</th>
                 <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Tin tuyển dụng</th>
@@ -243,7 +294,7 @@ export default function SuperAdminOrganizationsPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {(organizations || []).length === 0 && !loading ? (
                 <tr>
-                  <td colSpan="6" className="px-6 py-12 text-center text-slate-500 font-medium">Không có tổ chức nào</td>
+                  <td colSpan="7" className="px-6 py-12 text-center text-slate-500 font-medium">Không có tổ chức nào</td>
                 </tr>
               ) : (organizations || []).map((org, index) => (
                 <tr key={index} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group">
@@ -257,6 +308,17 @@ export default function SuperAdminOrganizationsPage() {
                         <div className="text-xs font-medium text-slate-500">Slug: {org.slug}</div>
                       </div>
                     </div>
+                  </td>
+                  <td className="px-6 py-4">
+                    {org.suspended ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-xs font-bold">
+                        <MdBlock size={12} /> Đã vô hiệu hóa
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
+                        <MdCheckCircle size={12} /> Hoạt động
+                      </span>
+                    )}
                   </td>
                   <td className="px-6 py-4">
                     <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-900/20 text-[#137fec] text-xs font-bold">
@@ -285,13 +347,23 @@ export default function SuperAdminOrganizationsPage() {
                       >
                         <MdVisibility size={20} />
                       </button>
-                      <button 
-                        onClick={() => openDeleteModal(org)}
-                        className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all" 
-                        title="Xóa"
-                      >
-                        <MdDelete size={20} />
-                      </button>
+                      {org.suspended ? (
+                        <button 
+                          onClick={() => handleUnsuspend(org)}
+                          className="p-2 text-slate-400 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 rounded-lg transition-all" 
+                          title="Kích hoạt lại"
+                        >
+                          <MdCheckCircle size={20} />
+                        </button>
+                      ) : (
+                        <button 
+                          onClick={() => openSuspendModal(org)}
+                          className="p-2 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all" 
+                          title="Vô hiệu hóa"
+                        >
+                          <MdBlock size={20} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -349,7 +421,7 @@ export default function SuperAdminOrganizationsPage() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-8">
+              <div className="flex-1 overflow-y-auto p-6 space-y-6">
                 <div className="grid grid-cols-3 gap-4">
                   <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center">
                     <div className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Người dùng</div>
@@ -364,76 +436,97 @@ export default function SuperAdminOrganizationsPage() {
                     <div className="text-xl font-black text-slate-900 dark:text-white">{selectedOrg.candidateCount}</div>
                   </div>
                 </div>
-
-                <section>
-                  <h4 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-4 flex items-center gap-2">
-                    <MdInfo size={16} /> Thông tin chung
-                  </h4>
-                  <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
-                    <div className="flex justify-between p-4 border-b border-slate-200 dark:border-slate-700">
-                      <span className="text-sm font-semibold text-slate-500">Gói dịch vụ</span>
-                      <span className="text-sm font-bold text-[#137fec]">{selectedOrg.planType || 'FREE'}</span>
-                    </div>
-                    <div className="flex justify-between p-4 border-b border-slate-200 dark:border-slate-700">
-                      <span className="text-sm font-semibold text-slate-500">Quota CV</span>
-                      <span className="text-sm font-bold text-slate-900 dark:text-white">{selectedOrg.cvQuota || 100}</span>
-                    </div>
-                    <div className="flex justify-between p-4 border-b border-slate-200 dark:border-slate-700">
-                      <span className="text-sm font-semibold text-slate-500">Ngày tạo</span>
-                      <span className="text-sm font-bold text-slate-900 dark:text-white">
-                        {new Date(selectedOrg.createdAt).toLocaleDateString('vi-VN')}
+                <div className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                  <div className="flex justify-between items-center p-4 border-b border-slate-200 dark:border-slate-700">
+                    <span className="text-sm font-semibold text-slate-500">Trạng thái</span>
+                    {selectedOrg.suspended ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-900/20 text-red-600 text-xs font-bold">
+                        <MdBlock size={12} /> Đã vô hiệu hóa
                       </span>
-                    </div>
-                    <div className="p-4">
-                      <span className="text-sm font-semibold text-slate-500 block mb-2">Mô tả</span>
-                      <p className="text-sm text-slate-700 dark:text-slate-300">
-                        {selectedOrg.description || 'Chưa có mô tả'}
-                      </p>
-                    </div>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-900/20 text-emerald-600 text-xs font-bold">
+                        <MdCheckCircle size={12} /> Hoạt động
+                      </span>
+                    )}
                   </div>
-                </section>
+                  <div className="flex justify-between p-4 border-b border-slate-200 dark:border-slate-700">
+                    <span className="text-sm font-semibold text-slate-500">Gói dịch vụ</span>
+                    <span className="text-sm font-bold text-[#137fec]">{selectedOrg.planType || 'FREE'}</span>
+                  </div>
+                  <div className="flex justify-between p-4 border-b border-slate-200 dark:border-slate-700">
+                    <span className="text-sm font-semibold text-slate-500">Quota CV</span>
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">{selectedOrg.cvQuota || 100}</span>
+                  </div>
+                  <div className="flex justify-between p-4 border-b border-slate-200 dark:border-slate-700">
+                    <span className="text-sm font-semibold text-slate-500">Ngày tạo</span>
+                    <span className="text-sm font-bold text-slate-900 dark:text-white">
+                      {new Date(selectedOrg.createdAt).toLocaleDateString('vi-VN')}
+                    </span>
+                  </div>
+                  <div className="p-4">
+                    <span className="text-sm font-semibold text-slate-500 block mb-2">Mô tả</span>
+                    <p className="text-sm text-slate-700 dark:text-slate-300">{selectedOrg.description || 'Chưa có mô tả'}</p>
+                  </div>
+                </div>
               </div>
 
               <div className="p-6 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex gap-4">
-                <button className="flex-1 py-2.5 bg-[#137fec] text-white rounded-xl font-bold hover:bg-blue-600 transition-colors shadow-md">
-                  Vô hiệu hóa
-                </button>
+                {selectedOrg.suspended ? (
+                  <button 
+                    onClick={() => { handleUnsuspend(selectedOrg); closeDrawer(); }}
+                    className="flex-1 py-2.5 bg-emerald-500 text-white rounded-xl font-bold hover:bg-emerald-600 transition-colors shadow-md flex items-center justify-center gap-2"
+                  >
+                    <MdCheckCircle size={18} /> Kích hoạt lại
+                  </button>
+                ) : (
+                  <button 
+                    onClick={() => { openSuspendModal(selectedOrg); closeDrawer(); }}
+                    className="flex-1 py-2.5 bg-red-500 text-white rounded-xl font-bold hover:bg-red-600 transition-colors shadow-md flex items-center justify-center gap-2"
+                  >
+                    <MdBlock size={18} /> Vô hiệu hóa
+                  </button>
+                )}
               </div>
             </>
           )}
         </div>
       </div>
 
-      {/* Delete Modal */}
-      {isDeleteModalOpen && (
+      {/* Suspend Modal */}
+      {isSuspendModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={closeDeleteModal}></div>
+          <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={closeSuspendModal}></div>
           <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden p-8 border border-slate-200 dark:border-slate-800">
             <div className="w-14 h-14 rounded-full bg-red-50 dark:bg-red-900/20 flex items-center justify-center text-red-500 mb-6">
-              <MdWarning size={32} />
+              <MdBlock size={32} />
             </div>
-            <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-2">Xóa Tổ chức?</h3>
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
-              Hành động này <span className="font-bold text-red-500">không thể hoàn tác</span>. Mọi dữ liệu về người dùng, tin tuyển dụng và CV của <span className="font-bold text-slate-900 dark:text-white">{orgToDelete?.name}</span> sẽ bị xóa.
+            <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-2">Vô hiệu hóa Tổ chức?</h3>
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400 mb-2 leading-relaxed">
+              Tổ chức <span className="font-bold text-slate-900 dark:text-white">{orgToSuspend?.name}</span> sẽ bị vô hiệu hóa.
             </p>
+            <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-3 mb-6">
+              <p className="text-xs font-semibold text-amber-700 dark:text-amber-400 leading-relaxed">
+                ⚠️ Tất cả người dùng thuộc tổ chức này sẽ bị khóa tài khoản và không thể đăng nhập. Dữ liệu vẫn được giữ nguyên và có thể kích hoạt lại bất cứ lúc nào.
+              </p>
+            </div>
             <div className="mb-8">
               <label className="text-xs font-bold text-slate-500 uppercase tracking-wider block mb-2">Nhập tên tổ chức để xác nhận:</label>
               <input 
                 type="text" 
-                value={deleteConfirmText}
-                onChange={(e) => setDeleteConfirmText(e.target.value)}
-                placeholder={orgToDelete?.name}
+                value={suspendConfirmText}
+                onChange={(e) => setSuspendConfirmText(e.target.value)}
+                placeholder={orgToSuspend?.name}
                 className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-red-500/20 focus:border-red-500 outline-none transition-all text-sm font-semibold text-slate-900 dark:text-white"
               />
             </div>
             <div className="flex gap-4">
-              <button onClick={closeDeleteModal} className="flex-1 py-2.5 font-bold border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300">Hủy</button>
+              <button onClick={closeSuspendModal} className="flex-1 py-2.5 font-bold border border-slate-200 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300">Hủy</button>
               <button 
-                onClick={handleDeleteConfirm}
-                disabled={deleteConfirmText !== orgToDelete?.name}
-                className="flex-1 py-2.5 font-bold bg-red-500 text-white rounded-xl hover:bg-red-600 disabled:opacity-50 transition-colors shadow-md shadow-red-500/20"
+                onClick={handleSuspendConfirm}
+                disabled={suspendConfirmText !== orgToSuspend?.name || suspendLoading}
+                className="flex-1 py-2.5 font-bold bg-red-500 text-white rounded-xl hover:bg-red-600 disabled:opacity-50 transition-colors shadow-md shadow-red-500/20 flex items-center justify-center gap-2"
               >
-                Xác nhận xóa
+                {suspendLoading ? 'Đang xử lý...' : <><MdBlock size={16} /> Vô hiệu hóa</>}
               </button>
             </div>
           </div>
@@ -463,21 +556,48 @@ export default function SuperAdminOrganizationsPage() {
                     <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Tên Tổ chức *</label>
                     <input 
                       required
-                      type="text" 
+                      type="text"
+                      placeholder="VD: Công Ty Cổ Phần ABC"
                       value={createData.orgName}
-                      onChange={(e) => setCreateData({...createData, orgName: e.target.value})}
+                      onChange={handleOrgNameChange}
                       className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-[#137fec] text-sm text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Slug (URL) *</label>
-                    <input 
-                      required
-                      type="text" 
-                      value={createData.orgSlug}
-                      onChange={(e) => setCreateData({...createData, orgSlug: e.target.value})}
-                      className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:border-[#137fec] text-sm text-slate-900 dark:text-white"
-                    />
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-bold text-slate-500 uppercase">Slug (URL) *</label>
+                      {isSlugManuallyEdited && (
+                        <button
+                          type="button"
+                          onClick={handleResetSlug}
+                          className="text-xs font-semibold text-[#137fec] hover:underline flex items-center gap-1"
+                        >
+                          ↺ Tạo lại từ tên
+                        </button>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <input 
+                        required
+                        type="text"
+                        placeholder="vd: cong-ty-abc"
+                        value={createData.orgSlug}
+                        onChange={handleSlugChange}
+                        className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border rounded-xl outline-none focus:border-[#137fec] text-sm font-mono text-slate-900 dark:text-white transition-colors ${
+                          isSlugManuallyEdited
+                            ? 'border-amber-400 dark:border-amber-500'
+                            : 'border-slate-200 dark:border-slate-700'
+                        }`}
+                      />
+                      {!isSlugManuallyEdited && createData.orgSlug && (
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full">
+                          ✦ Tự động
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-xs text-slate-400">
+                      URL truy cập: <span className="font-mono text-[#137fec]">/org/<strong>{createData.orgSlug || '...'}</strong></span>
+                    </p>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Mô tả</label>

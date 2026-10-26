@@ -16,6 +16,7 @@ public class SuperAdminUserController {
     @Autowired
     private UserService userService;
 
+    /** Tạo tài khoản Super Admin mới */
     @PostMapping
     public ResponseEntity<?> createSuperAdmin(@RequestBody CreateUserRequest req) {
         userService.createSuperAdmin(req);

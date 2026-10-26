@@ -109,7 +109,7 @@ export default function ForceChangePasswordPage() {
                 Mật khẩu tạm thời (từ email)
               </label>
               <div className="relative">
-                <MdLock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                <MdLock size={18} className="!absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
                   type={showOld ? 'text' : 'password'}
                   value={oldPassword}
@@ -119,7 +119,7 @@ export default function ForceChangePasswordPage() {
                   className="w-full pl-10 pr-12 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 outline-none transition-all text-sm"
                 />
                 <button type="button" onClick={() => setShowOld(!showOld)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors">
+                  className="!absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors">
                   {showOld ? <MdVisibilityOff size={18} /> : <MdVisibility size={18} />}
                 </button>
               </div>
@@ -132,7 +132,7 @@ export default function ForceChangePasswordPage() {
                   Mật khẩu mới
                 </label>
                 <div className="relative">
-                  <MdLock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                  <MdLock size={18} className="!absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input
                     type={showNew ? 'text' : 'password'}
                     value={newPassword}
@@ -143,7 +143,7 @@ export default function ForceChangePasswordPage() {
                     className="w-full pl-10 pr-12 py-3 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20 outline-none transition-all text-sm"
                   />
                   <button type="button" onClick={() => setShowNew(!showNew)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors">
+                    className="!absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors">
                     {showNew ? <MdVisibilityOff size={18} /> : <MdVisibility size={18} />}
                   </button>
                 </div>
@@ -165,7 +165,7 @@ export default function ForceChangePasswordPage() {
                   Xác nhận mật khẩu mới
                 </label>
                 <div className="relative">
-                  <MdLock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+                  <MdLock size={18} className="!absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input
                     type={showConfirm ? 'text' : 'password'}
                     value={confirmPassword}
@@ -179,7 +179,7 @@ export default function ForceChangePasswordPage() {
                       }`}
                   />
                   <button type="button" onClick={() => setShowConfirm(!showConfirm)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors">
+                    className="!absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors">
                     {showConfirm ? <MdVisibilityOff size={18} /> : <MdVisibility size={18} />}
                   </button>
                 </div>

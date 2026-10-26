@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { MdMarkEmailRead, MdRefresh, MdCheckCircle, MdError, MdRocketLaunch } from 'react-icons/md'
+import { MdMarkEmailRead, MdRefresh, MdError, MdRocketLaunch } from 'react-icons/md'
 import authApi from '../api/authApi'
 import toast from 'react-hot-toast'
 
@@ -48,7 +48,7 @@ export default function VerifyEmailPage() {
     setStatus('loading')
     try {
       await authApi.verifyEmail(email, code)
-      setStatus('success')
+      navigate('/login', { state: { verifySuccess: true } })
     } catch (err) {
       setStatus('error')
       setErrorMsg(err.response?.data?.message || 'Mã xác nhận không đúng hoặc đã hết hạn!')
@@ -108,25 +108,10 @@ export default function VerifyEmailPage() {
       <div className="flex-1 flex flex-col justify-center items-center p-8 bg-white relative">
         <div className="w-full max-w-sm">
 
-          {/* SUCCESS */}
-          {status === 'success' && (
-            <div className="text-center">
-              <div className="w-20 h-20 bg-emerald-50 rounded-3xl flex items-center justify-center mx-auto mb-8 shadow-lg shadow-emerald-100">
-                <MdCheckCircle size={40} className="text-emerald-500" />
-              </div>
-              <h2 className="text-2xl font-black mb-3">Xác nhận thành công! 🎉</h2>
-              <p className="text-slate-500 text-sm font-medium mb-8">
-                Tài khoản của bạn đã được kích hoạt. Bạn có thể đăng nhập ngay bây giờ.
-              </p>
-              <button onClick={() => navigate('/login')}
-                className="w-full bg-emerald-500 text-white font-bold py-3 rounded-xl hover:bg-emerald-600 transition-all shadow-lg shadow-emerald-500/30">
-                Đăng nhập ngay
-              </button>
-            </div>
-          )}
+          {/* SUCCESS state không còn dùng vì tự động redirect */}
 
           {/* INPUT / LOADING / ERROR */}
-          {status !== 'success' && (
+          {(
             <>
               <div className="text-center mb-8">
                 <div className={`w-20 h-20 rounded-3xl flex items-center justify-center mx-auto mb-5 shadow-lg

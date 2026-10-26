@@ -206,7 +206,7 @@ export default function SignupPage() {
                     className="w-full pl-10 pr-12 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-[#137fec] focus:border-[#137fec] transition-all text-sm font-medium outline-none"
                     placeholder="Ít nhất 6 ký tự" />
                   <button type="button" onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#137fec] transition-colors">
+                    className="!absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#137fec] transition-colors">
                     {showPassword ? <MdVisibilityOff size={20} /> : <MdVisibility size={20} />}
                   </button>
                 </div>

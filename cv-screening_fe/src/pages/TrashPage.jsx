@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useSelector } from 'react-redux'
 import { MdArrowBack, MdRestore, MdDeleteForever, MdAutoAwesome } from 'react-icons/md'
 import toast from 'react-hot-toast'
 import jobApi from '../api/jobApi'
@@ -7,6 +8,8 @@ import Pagination from '../components/ui/Pagination'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 
 export default function TrashPage() {
+  const { user } = useSelector((state) => state.auth)
+  const isAdmin = user?.roles?.includes('ROLE_ADMIN') || user?.roles?.includes('ROLE_SUPER_ADMIN')
   const [jobs, setJobs] = useState([])
   const [page, setPage] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
@@ -32,16 +35,28 @@ export default function TrashPage() {
   }
 
   const handleRestore = async (id) => {
+    if (!isAdmin) {
+      toast.error('Chỉ tài khoản Quản trị viên mới có quyền khôi phục!')
+      return
+    }
     try {
       await jobApi.restoreJob(id)
       toast.success('Khôi phục công việc thành công!')
       fetchTrashJobs(page) // reload current page
     } catch (err) {
-      toast.error('Lỗi khi khôi phục công việc')
+      if (err.response?.status === 403) {
+        toast.error('Bạn không có quyền khôi phục. Chỉ Admin mới có quyền thực hiện!')
+      } else {
+        toast.error(err.response?.data?.message || 'Lỗi khi khôi phục')
+      }
     }
   }
 
   const handleHardDeleteClick = (id) => {
+    if (!isAdmin) {
+      toast.error('Chỉ tài khoản Quản trị viên (Admin) mới có quyền xóa vĩnh viễn công việc!')
+      return
+    }
     setJobToDelete(id)
     setDeleteDialogOpen(true)
   }
@@ -58,7 +73,11 @@ export default function TrashPage() {
         fetchTrashJobs(page)
       }
     } catch (err) {
-      toast.error('Lỗi khi xóa công việc')
+      if (err.response?.status === 403) {
+        toast.error('Bạn không có quyền xóa công việc. Chỉ Admin mới có quyền thực hiện!')
+      } else {
+        toast.error(err.response?.data?.message || 'Lỗi khi xóa công việc')
+      }
     } finally {
       setIsDeleting(false)
       setDeleteDialogOpen(false)
